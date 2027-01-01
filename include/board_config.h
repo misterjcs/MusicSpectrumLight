@@ -19,9 +19,9 @@
 
 /* ---------------------------- 固件版本 ---------------------------- */
 #define FW_VERSION_MAJOR        4U
-#define FW_VERSION_MINOR        23U
-#define FW_VERSION_PATCH        16U
-#define FW_VERSION_STR          "4.23.16"
+#define FW_VERSION_MINOR        24U
+#define FW_VERSION_PATCH        0U
+#define FW_VERSION_STR          "4.24.0"
 #define HW_VERSION_STR          "C8-I2S2-TOUCH-SPI"
 
 /* ---------------------------- 时钟树 ------------------------------

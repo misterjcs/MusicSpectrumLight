@@ -1,0 +1,3 @@
+c0fb2516d34153f39df9e3dd5c3bd3b158a74d98dbc5cffee0e3b24eceb831a7  music-spectrum-light_v4.24.0_c8t6.bin
+76144e22af0420033b1e7d7475eafdb6ca1617ffe02d1286a81c80ea069b6b6d  music-spectrum-light_v4.24.0_c8t6.elf
+f66f9d28e56ac874296922bfd477b488f0b4a34b90d99d7e3a742c43d3f0e799  source_v4.24.0.zip

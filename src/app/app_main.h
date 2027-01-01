@@ -7,8 +7,9 @@ typedef enum {
     APP_FUNC_SPECTRUM = 0,   /* 频谱1: 6 频段 x 16 行瀑布图 */
     APP_FUNC_SOLID,
     APP_FUNC_FLOW,
-    APP_FUNC_SPECTRUM2,      /* 频谱2: 单频段 16 级能量柱(全频段平均) */
+    APP_FUNC_SPECTRUM2,      /* 频谱2: 6 根分频段能量柱(每根独立单柱算法) */
     APP_FUNC_SPECTRUM3,      /* 频谱3: 6 频段重力球 (Gravfreq) */
+    APP_FUNC_LOUDNESS,       /* 响度: 时域 RMS 单柱音量表(免 FFT, v4.24.0) */
     APP_FUNC_COUNT
 } app_func_t;
 

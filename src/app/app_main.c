@@ -27,19 +27,15 @@ typedef enum {
 } app_state_t;
 
 #define ERR_MIC_TIMEOUT  1U
-/* 频谱2 单柱取全频段能量: bin 2..126 ≈ 69Hz~4.32kHz(v4.23.12 宽化, 原 4..100
- * ≈137Hz~3.43kHz 偏人声; v4.23.15 上沿对齐频谱1/3 的 band5 边界 4.32kHz)。
- * 音乐风格普适: 纯低音(电子舞曲)、纯高音(镲片/hi-hat)都能驱动单柱;
- * 峰值被多 bin 平均稀释的问题由自适应量程自动补偿 */
-#define SPECTRUM2_BIN_LO    2U
-#define SPECTRUM2_BIN_HI    126U
-#define SPECTRUM2_PINK_PCT  115U
+/* 响度模式: 时域 RMS 直采总响度(免 FFT)。RMS 单位与 FFT 幅度平均不同,
+ * 增益占位 100%, 烧录后读 RAM 实测安静/音乐 RMS 再标定(v4.24.0) */
+#define LOUDNESS_GAIN_PCT  100U
 
-/* 频谱1(瀑布)/频谱2(单柱)/频谱3(重力球)共用麦克风采集/自检/故障流程 */
-static bool is_spectrum(app_func_t f)
+/* 频谱1(瀑布)/频谱2(分列柱)/频谱3(重力球)/响度(单柱)共用麦克风采集/自检/故障流程 */
+static bool is_audio_mode(app_func_t f)
 {
-    return (f == APP_FUNC_SPECTRUM) || (f == APP_FUNC_SPECTRUM2) ||
-           (f == APP_FUNC_SPECTRUM3);
+    return (f == APP_FUNC_LOUDNESS) || (f == APP_FUNC_SPECTRUM) ||
+           (f == APP_FUNC_SPECTRUM2) || (f == APP_FUNC_SPECTRUM3);
 }
 
 static app_state_t s_state = ST_INIT;
@@ -99,7 +95,9 @@ static uint16_t s_bands[CFG_FFT_BANDS];
 static void apply_params_from_flash(void)
 {
     const param_body_t *p = param_get();
-    /* 旧固件保存的模式号若已不存在(如已删除的频谱4=5)统一回落常亮, 保证枚举合法 */
+    /* 模式号越界统一回落常亮, 保证枚举合法。注意 v4.24.0 新增的 APP_FUNC_LOUDNESS 复用了
+     * 早已删除的"频谱4=5"这个旧编号 —— 存有该旧值的设备升级后会直接进响度模式
+     * (而不是回落常亮), 观感正常, 不需要特殊迁移 */
     s_func = (p->func < APP_FUNC_COUNT) ? (app_func_t)p->func : APP_FUNC_SOLID;
     s_palette = (p->palette < PALETTE_COUNT) ? (ws2812_palette_t)p->palette : PALETTE_RAINBOW;
     /* 亮度按档位对齐(旧参数可能是 51 步进遗留的 71 等值), 保证长按 5 档循环 */
@@ -115,13 +113,43 @@ static void apply_params_from_flash(void)
     s_render_dirty = true;
 }
 
-static void save_params(void)
+/* 参数落盘: 内容未变则跳过, 并把连续多次手势合并成一次写入(v4.24.0)。
+ * 原因: F103 擦一页 Flash 约 20ms, 期间 CPU 访问 Flash 被硬件 stall, SysTick 与
+ * I2S DMA 中断全部被阻塞; 麦克风环形缓冲只有 512 样本(约 29ms), 一次擦除就会
+ * 逼近溢出 -> 按键时音频卡顿/丢样。连续操作(连点配色、连切模式)若每次都擦,
+ * 既卡顿又白白消耗 Flash 寿命(每页约 1 万次)。
+ * 策略: 手势只标记 dirty, 距上次手势超过 CFG_PARAM_SAVE_DELAY_MS 才真正落盘;
+ * 连续操作合并为 1 次写入, 单次操作也只是延后 1.5s(期间断电丢失的只是本次改动,
+ * 灯光设备可接受)。内容与已落盘一致时直接跳过, 不擦 Flash。 */
+#define CFG_PARAM_SAVE_DELAY_MS 1500U
+static bool     s_param_dirty = false;
+static uint32_t s_param_dirty_ms = 0U;
+
+static void save_params_mark(void)
 {
+    s_param_dirty = true;
+    s_param_dirty_ms = bsp_get_tick();
+}
+
+/* 主循环调用: 到点且内容确有变化才写 Flash */
+static void save_params_poll(uint32_t now)
+{
+    if (!s_param_dirty || ((now - s_param_dirty_ms) < CFG_PARAM_SAVE_DELAY_MS)) {
+        return;
+    }
+    s_param_dirty = false;
+
     param_body_t body;
     body.func = (uint8_t)s_func;
     body.palette = (uint8_t)s_palette;
     body.brightness = s_brightness;
     body.lamp_off = s_lamp_off ? 1U : 0U;
+
+    const param_body_t *cur = param_get();
+    if ((cur->func == body.func) && (cur->palette == body.palette) &&
+        (cur->brightness == body.brightness) && (cur->lamp_off == body.lamp_off)) {
+        return;   /* 内容与已落盘一致: 不擦 Flash */
+    }
     if (!param_save(&body)) {
         LOG_W("APP", "param save failed, running with RAM state");
     }
@@ -142,7 +170,7 @@ static void app_switch_func(app_func_t func)
     s_last_audio_ms = bsp_get_tick();
     s_st_tick = bsp_get_tick();
 
-    if (is_spectrum(func)) {
+    if (is_audio_mode(func)) {
         /* 无论是否安全模式都重置频谱运行态, 避免沿用上一模式的历史/电平 */
         app_spectrum_init();
         app_spectrum_bar_init();
@@ -179,13 +207,15 @@ static void handle_key_event(key_event_t ev)
         s_render_dirty = true;
         ack_start(1U);
         LOG_I("APP", "palette -> %u", (unsigned)s_palette);
-        save_params();
+        save_params_mark();
         break;
     case KEY_DOUBLE: {
         app_func_t next;
         if (s_func == APP_FUNC_SOLID) {
             next = APP_FUNC_FLOW;
         } else if (s_func == APP_FUNC_FLOW) {
+            next = APP_FUNC_LOUDNESS;
+        } else if (s_func == APP_FUNC_LOUDNESS) {
             next = APP_FUNC_SPECTRUM;
         } else if (s_func == APP_FUNC_SPECTRUM) {
             next = APP_FUNC_SPECTRUM2;
@@ -198,7 +228,7 @@ static void handle_key_event(key_event_t ev)
         s_lamp_off = false;
         ack_start(2U);
         LOG_I("APP", "mode -> %u", (unsigned)s_func);
-        save_params();
+        save_params_mark();
         break;
     }
     case KEY_LONG:
@@ -214,14 +244,14 @@ static void handle_key_event(key_event_t ev)
         s_render_dirty = true;
         ack_start(3U);
         LOG_I("APP", "brightness -> %u%%", s_brightness);
-        save_params();
+        save_params_mark();
         break;
     case KEY_XLONG:
         s_lamp_off = !s_lamp_off;
         s_render_dirty = true;
         ack_start(4U);
         LOG_I("APP", "lamp_off -> %u", (unsigned)s_lamp_off);
-        save_params();
+        save_params_mark();
         break;
     default:
         break;
@@ -253,6 +283,14 @@ static void render_frame(uint32_t now)
             }
             break;
         case APP_FUNC_SPECTRUM2:
+            if (s_render_dirty) {
+                app_spectrum_columns_update(s_bands, CFG_FFT_BANDS,
+                                            s_palette, now, s_brightness);
+                s_render_dirty = false;
+                updated = true;
+            }
+            break;
+        case APP_FUNC_LOUDNESS:
             if (s_render_dirty) {
                 app_spectrum_bar_update(s_bands[0], s_palette, now, s_brightness);
                 s_render_dirty = false;
@@ -295,7 +333,7 @@ static void render_frame(uint32_t now)
     }
     /* 频谱模式只在有新内容时刷新(每个内容帧恰好显示一次, 不重发旧帧),
      * 其余模式保留周期心跳(常亮/熄灯 500ms, 流动按刷新周期) */
-    if (updated || (!is_spectrum(s_func) && ((now - s_last_refresh_ms) >= period))) {
+    if (updated || (!is_audio_mode(s_func) && ((now - s_last_refresh_ms) >= period))) {
         uint8_t br = s_brightness;
         if (wdt_safe_mode_required() && (br > 40U)) {
             br = 40U;   /* 连续看门狗复位后限亮, 防止复位风暴 */
@@ -304,6 +342,26 @@ static void render_frame(uint32_t now)
             s_last_refresh_ms = now;
         }
     }
+}
+
+/* 整数平方根(逐位试商法, 无浮点): 响度模式 RMS 用, 输入 ≤ 2^31 */
+static uint32_t isqrt32(uint32_t x)
+{
+    uint32_t res = 0U;
+    uint32_t bit = 1UL << 30;
+    while (bit > x) {
+        bit >>= 2;
+    }
+    while (bit != 0U) {
+        if (x >= (res + bit)) {
+            x -= res + bit;
+            res = (res >> 1) + bit;
+        } else {
+            res >>= 1;
+        }
+        bit >>= 2;
+    }
+    return res;
 }
 
 static void process_audio(uint32_t now)
@@ -320,20 +378,33 @@ static void process_audio(uint32_t now)
     }
     s_last_fft_ms = now;
 
-    if (!is_spectrum(s_func) || s_lamp_off) {
+    if (!is_audio_mode(s_func) || s_lamp_off) {
+        return;
+    }
+
+    if (s_func == APP_FUNC_LOUDNESS) {
+        /* 响度模式: 时域 RMS 直接量总响度, 完全跳过 FFT。
+         * Parseval 定理: 全频段频谱能量 = 时域能量, 单柱响度表不需要分频段;
+         * Σ(x^2>>8) 对 256 点恰为 mean(x^2)(单次 >>8 截断误差可忽略),
+         * 最大 256 * (32767^2>>8) ≈ 1.07e9 < 2^31 不溢出 */
+        uint32_t acc = 0U;
+        for (uint16_t i = 0U; i < CFG_FFT_N; i++) {
+            int32_t x = s_pcm[i];
+            acc += (uint32_t)((x * x) >> 8);
+        }
+        /* 钳位到 uint16_t: RMS 满幅约 32767, 增益一旦调到 200% 以上就会溢出截断
+         * (回绕成小值 -> 柱体突然熄灭), 与 log2_q8(0) 同类隐患, 提前挡住 */
+        uint32_t rms = ((uint32_t)isqrt32(acc) * LOUDNESS_GAIN_PCT) / 100U;
+        s_bands[0] = (rms > 65535U) ? 65535U : (uint16_t)rms;
+        memset(&s_bands[1], 0, sizeof(s_bands) - sizeof(s_bands[0]));
+        s_render_dirty = true;
         return;
     }
 
     fft_q15_compute(s_pcm, CFG_FFT_N, s_mag, CFG_FFT_N / 2U);
-    if (s_func == APP_FUNC_SPECTRUM2) {
-        /* 频谱2: 全频段(bin 2..126)整体能量作为单柱幅度, 留在 s_bands[0] 便于回读标定 */
-        s_bands[0] = fft_q15_range_avg(s_mag, CFG_FFT_N / 2U,
-                                       SPECTRUM2_BIN_LO, SPECTRUM2_BIN_HI,
-                                       SPECTRUM2_PINK_PCT);
-        memset(&s_bands[1], 0, sizeof(s_bands) - sizeof(s_bands[0]));
-    } else {
-        fft_q15_to_bands(s_mag, CFG_FFT_N / 2U, s_bands, CFG_FFT_BANDS);
-    }
+    /* 频谱1/2/3 统一走 6 频段(v4.24.0: 频谱2 由全频段平均改为 6 根分频段柱,
+     * 与频谱1/3 同源; 原全频段平均路径随响度模式改用时域 RMS 而移除) */
+    fft_q15_to_bands(s_mag, CFG_FFT_N / 2U, s_bands, CFG_FFT_BANDS);
     /* 渲染与刷新交给 render_frame: 每个 FFT 帧恰好渲染并刷新一次, 帧间隔均匀 */
     s_render_dirty = true;
 }
@@ -369,7 +440,7 @@ void app_init(void)
     if (wdt_safe_mode_required()) {
         s_state = ST_SAFE;
         s_st_tick = bsp_get_tick();
-    } else if (is_spectrum(s_func)) {
+    } else if (is_audio_mode(s_func)) {
         s_state = ST_SELF_TEST;
         s_st_tick = bsp_get_tick();
     } else {
@@ -395,6 +466,7 @@ void app_poll(void)
     handle_key_event(key_take_event());
 
     ack_poll(now);
+    save_params_poll(now);   /* 延迟合并落盘: 距上次手势 1.5s 才写 Flash */
     if ((s_ack_left == 0U) &&
         ((now - s_last_heartbeat_ms) >= (s_state == ST_FAULT ? 150U : 500U))) {
         s_last_heartbeat_ms = now;
@@ -420,7 +492,7 @@ void app_poll(void)
 
     case ST_RUN:
         process_audio(now);
-        if (is_spectrum(s_func) && ((now - s_last_audio_ms) > 200U)) {
+        if (is_audio_mode(s_func) && ((now - s_last_audio_ms) > 200U)) {
             /* 音频流中断: 按刷新周期(200Hz)喂入全 0 频段并置 dirty,
              * 由 render_frame 统一渲染+刷新, 让柱高/峰值/球自然回落 */
             if ((now - s_last_refresh_ms) >= WS2812_REFRESH_MS) {
@@ -428,7 +500,7 @@ void app_poll(void)
                 s_render_dirty = true;
             }
         }
-        if (is_spectrum(s_func) && !inmp441_is_alive()) {
+        if (is_audio_mode(s_func) && !inmp441_is_alive()) {
             s_fault_code = ERR_MIC_TIMEOUT;
             s_state = ST_FAULT;
             s_st_tick = now;

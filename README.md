@@ -1,12 +1,12 @@
 # 音乐频谱灯 · STM32F103C8T6
 
-一根 **96 颗 WS2812 螺旋灯柱** + **INMP441 数字麦克风** 构成的桌面音乐频谱灯：实时采集音频做 256 点 FFT，驱动灯柱以瀑布、单柱、重力球三种频谱灯效随音乐律动，另带常亮、流动两种氛围模式；单颗按键完成全部操作，参数掉电保存。
+一根 **96 颗 WS2812 螺旋灯柱** + **INMP441 数字麦克风** 构成的桌面音乐频谱灯：实时采集音频做 256 点 FFT，驱动灯柱以瀑布、分频段柱、重力球三种频谱灯效随音乐律动，另有一个免 FFT 的时域响度表和常亮、流动两种氛围模式；单颗按键完成全部操作，参数掉电保存。
 
 - MCU：STM32F103C8T6（72 MHz，64 KB Flash / 20 KB SRAM，LQFP48）
 - 显示：WS2812 × 96（每圈 6 颗 × 16 圈，螺旋缠绕，GRB）
 - 采集：INMP441 全向数字麦克风（I2S，3.3 V）
 - 交互：单颗按键，**电容触摸模块（TTP223）或普通轻触按键均可**（单 / 双 / 长 / 超长按）
-- 固件：裸机 C99（CMSIS，无 RTOS），PlatformIO 构建，**v4.23.16**
+- 固件：裸机 C99（CMSIS，无 RTOS），PlatformIO 构建，**v4.24.0**
 
 > **文档说明**：本 [`README`](README.md)、[`CHANGELOG`](CHANGELOG.md) 与[发布说明](releases/v4.22.0/RELEASE_NOTES.md)由 AI 助手（WorkBuddy）依据源码与开发记录整理生成、经作者审核；硬件方案、固件实现与实测数据均来自作者。
 
@@ -29,15 +29,16 @@
 
 ### 1.1 功能与模式
 
-双击循环切换 5 种模式：
+双击循环切换 6 种模式：
 
 | 顺序 | 模式 | 说明 |
 |---|---|---|
 | 1 | 常亮 | 整柱常亮，6 种色温 / 配色可选，彩色沿柱高渐变 |
 | 2 | 流动 | 彩色：色相约 5.76 s 沿螺旋流动一圈；白色：一条暗谷带约 2.4 s 扫过，首尾闭合无跳变 |
-| 3 | **频谱1 · 瀑布** | 6 频段 × 16 行：列 = 低→高 6 个对数频段（约 69 Hz ~ 4.29 kHz），行 = 时间历史；每 55 ms 上移一行（约 0.88 s 历史），越旧越暗；自适应量程（真峰值保持 + 3 s 慢落）+ 相对峰值 1/3 门限拉开层次，底圈始终保持约 20% 微亮基础亮灯 |
-| 4 | **频谱2 · 单柱 + 重力峰值** | 整柱显示全频段（约 69 Hz ~ 4.32 kHz）总强度：16 圈单柱，底暗顶亮、顶圈按亚级高度部分点亮；独立自适应量程 + 相对峰值 1/4 门限，对称 200 ms 包络，柱体全灭时底圈约 20% 微亮；顶部一颗「峰值环」被柱顶顶起，随后按重力自由落体回落并停在柱顶 |
-| 5 | **频谱3 · 重力球** | 6 频段各占一列，每列一颗球：目标高度 = 频段电平 × 200%（钳位柱顶），回落时按 g = 80 圈/s² 自由落体、触底按恢复系数 0.45 弹跳，带余晖拖尾；落底保持约 20% 常亮 |
+| 3 | **响度 · 音量表**（v4.24.0 新增） | 免 FFT：直接对 PCM 帧算时域 RMS 当总响度（Parseval 定理下与全频段频谱能量等价），整圈 6 颗同亮显示一根 16 圈单柱；**在线自适应底噪**（最小统计法 + 噪声峰值包络 + 绝对阈值兜底），环境变化自动跟随；大音量下按滑动 min/max 窗口贴合真实动态范围，柱体不起零；包络上升 80 ms / 下降 200 ms |
+| 4 | **频谱1 · 瀑布** | 6 频段 × 16 行：列 = 低→高 6 个对数频段（约 69 Hz ~ 4.29 kHz），行 = 时间历史；每 55 ms 上移一行（约 0.88 s 历史），越旧越暗；自适应量程（真峰值保持 + 3 s 慢落）+ 相对峰值 1/3 门限拉开层次，底圈始终保持约 20% 微亮基础亮灯 |
+| 5 | **频谱2 · 6 根分频段柱**（v4.24.0 重做） | 一圈 6 颗 = 6 根竖直频段柱，每根独立套用单柱全套算法（中值滤波 / 噪声门 / 独立自适应量程 / 对数映射 / 低端迟滞 / 包络 / 峰值环 / 基础亮灯），只是信号源换成各自频段的 FFT 值；彩色配色按列取色（与频谱1 一致）；包络上升 80 ms / 下降 200 ms，噪声门关门延时 600 ms |
+| 6 | **频谱3 · 重力球** | 6 频段各占一列，每列一颗球：目标高度 = 频段电平 × 200%（钳位柱顶），回落时按 g = 80 圈/s² 自由落体、触底按恢复系数 0.45 弹跳，带余晖拖尾；落底保持约 20% 常亮 |
 
 6 种配色（单击循环）：暖白 3000K → 中性白 4500K → 冷白 6500K → 彩虹 → 马卡龙（6 色）→ 多巴胺（5 色）。白色配色下频谱用色温显示，彩色配色按列（频段）或高度取色。
 
@@ -46,23 +47,23 @@
 | 手势 | 判定 | 功能 |
 |---|---|---|
 | 单击 | 按下 < 0.9 s，松开后等 0.35 s 双击窗口超时确认 | 配色循环 |
-| 双击 | 两次按下间隔 < 0.35 s | 模式五态循环 |
+| 双击 | 两次按下间隔 < 0.35 s | 模式六态循环 |
 | 长按 | 按住 0.9 ~ 3.5 s 后松开生效 | 亮度 5 档循环：20 / 40 / 60 / 80 / 100 % |
 | 超长按 | 按住 ≥ 3.5 s 即时生效 | 灯带总开关（熄灯 / 点亮） |
 
 - 每次手势只触发一个事件，互不串扰；熄灯状态下任意手势先点亮。
 - 按键为低电平有效（PB0 内部上拉）：接 TTP223 电容触摸模块输出，或直接接一颗轻触按键到 GND，两者通用、无需改固件。
 - 板载 PC13 指示灯做事件应答（单击 1 闪 / 双击 2 闪 / 长按 3 闪 / 超长按 4 闪，各 100 ms），无串口也能核对按键识别。
-- 配色、模式、亮度、熄灯状态写入 Flash 双备份区，掉电保持。
+- 配色、模式、亮度、熄灯状态写入 Flash 双备份区，掉电保持；落盘做了**延迟合并**（手势只标记脏位，距上次手势 1.5 s 才写 Flash，内容未变则跳过）——F103 擦一页 Flash 约 20 ms，期间 CPU 被硬件 stall、音频中断全被阻塞，合并后连点配色 / 连切模式只擦 1 次。
 
-### 1.3 关键指标（v4.23.16）
+### 1.3 关键指标（v4.24.0）
 
 | 项目 | 数值 |
 |---|---|
 | 采样 / FFT | 17,578 Hz 原始采样 → 2:1 抽取 8,789 Hz → 256 点 FFT（34.33 Hz/bin），滑窗 hop 44 → **≈ 200 帧/s** |
 | 显示刷新 | WS2812 200 Hz（5 ms），与 FFT 内容帧同频；整帧发送约 2.7 ms，DMA 后台完成 |
-| 主循环 | 实测约 200 次/s，单次 FFT ≈ 2 ms（SRAM 执行） |
-| 资源 | Flash 16,964 B（25.9 %），RAM 9,016 B（44.0 %），另有 688 B FFT 热代码常驻 SRAM |
+| 主循环 | 实测约 200 次/s，单次 FFT ≈ 2 ms（SRAM 执行）；**响度模式跳过 FFT**，只做 256 点整数 RMS |
+| 资源 | Flash 18,700 B（28.5 %），RAM 9,876 B（48.2 %），另有 688 B FFT 热代码常驻 SRAM |
 | 可靠性 | IWDG 2 s、麦克风自检 / 断流恢复、Flash CRC32 双备份、分级串口日志 |
 
 ## 2. 硬件方面
@@ -196,7 +197,10 @@ flowchart LR
     C --> D["去直流 + 汉宁窗<br/>256 点 Q15 FFT"]
     D --> E["幅度 → 6 个对数频段<br/>频段平均 × 粉噪补偿"]
     E --> F["中值 / 底噪 / 增益<br/>对数映射 / 对比度<br/>按 dt 包络"]
-    F --> G["频谱1 瀑布 / 频谱2 单柱 / 频谱3 重力球"]
+    C --> R["响度模式: 时域 RMS<br/>(免 FFT, Parseval 等价)"]
+    R --> F2["自适应底噪 + 噪声门<br/>滑动 min/max 窗口"]
+    F --> G["频谱1 瀑布 / 频谱2 六柱 / 频谱3 重力球"]
+    F2 --> G2["响度 单柱音量表"]
     G --> H["亮度档补偿<br/>Gamma 反查"]
     H --> I["WS2812 SPI 码流<br/>200 Hz 刷新"]
 ```
@@ -206,8 +210,10 @@ flowchart LR
 - **采样与滑窗**（[`bsp_i2s.c`](src/bsp/bsp_i2s.c) / [`inmp441.c`](src/drivers/inmp441.c)）：DMA 环形缓冲 512 样本（约 29 ms）；`inmp441_poll()` 2:1 平均抽取到 8,789 Hz，写入 256 点环形滑窗；每推进 `CFG_FFT_HOP=44` 个新样本输出一帧（帧率 8,789/44 ≈ 199.75 Hz，与 200 Hz 显示刷新同频）。
 - **FFT**（[`fft_q15.c`](src/middleware/fft_q15.c)）：Q15 基 2、汉宁窗、块浮点防溢出；int32 蝶形工作区 + 级内惰性移位 + 无饱和分支；函数放 `.ramfunc`（SRAM）执行，`-O2` + 函数级 `#pragma GCC optimize("O3")`，单次约 2 ms。频段边界 `s_band_edge={2,4,7,15,30,62,126}`（约 69 Hz ~ 4.29 kHz），粉噪补偿 `s_band_pink={100,100,105,115,130,155}%`（见 [`fft_tables.inc`](src/middleware/fft_tables.inc)）。
 - **频谱 1 / 3 共用频段电平链**（[`app_spectrum.c`](src/app/app_spectrum.c) 的 `band_levels_update`）：3 帧中值去尖峰 → 减各频段底噪基线 `s_noise_floor[6]={2800,1500,1500,850,350,100}` → 逐段增益 `s_band_gain[6]={100,100,120,150,200,300}` → 对数映射（sig 800~20000 → 0..255，对比度拉伸 80~220）→ **按 dt 积分的非对称包络**（起 35 ms / 落 180 ms，与帧率无关）。
-- **频谱 1 瀑布**：`s_hist[14][6]` 每 55 ms 整体上移一行并写入新电平；列 = 频段（低→高），行 0 最新，顶部按 0.69 衰减。
-- **频谱 2 单柱**：人声频段 bin 4..100（约 137 Hz ~ 3.43 kHz，粉噪 115%）→ 3 帧中值 → 减底噪 1100 → 对数映射（sig 80~20000）→ 噪声门双阈值迟滞（floor±180，保持 200 ms）→ 对比度 45~210 → 包络（起 10 ms / 落 130 ms）→ Q8 亚级柱高 + 底 0.66× 顶 1.0× 渐变；峰值环按 g = 8 圈/s² 自由落体，顶到柱顶后保持 250 ms 再下落。
+- **频谱 1 瀑布**：`s_hist[16][6]` 每 55 ms 整体上移一行并写入新电平；列 = 频段（低→高），行 0 最新，顶部按 0.53 衰减。
+- **频谱 2 六根分频段柱**（v4.24.0 重做，原为全频段平均的单柱）：每根柱一个频段的 FFT 值 → 通用柱体链 `bar_ch_update()`：3 帧中值 → 噪声门双阈值迟滞（floor±180，关门延时 600 ms）→ 减各频段定值底噪 → 逐段增益 → 独立自适应量程（真峰值保持，下限 700 保证小声人声可见）→ 对数映射 `[峰值/4, 峰值]` → 低端迟滞（>70 亮 / <40 灭）→ 包络（上升 80 ms / 下降 200 ms）→ Q8 亚级柱高 + 底 0.66× 顶 1.0× 渐变；峰值环按 g = 8 圈/s² 自由落体，顶到柱顶后保持 250 ms 再下落。
+- **响度模式**（v4.24.0 新增）：时域 RMS（`isqrt32(Σ(x²>>8))`，满幅不溢出、钳位到 uint16）替代 FFT → 同一套 `bar_ch_update()`，但底噪改为**在线自适应**：最小统计法（250 ms 子窗 × 8 = 2 s 滑动最小，无偏补偿 ×150%，下降快 0.5 s / 上升极慢 30 s，音乐期间冻结）+ **噪声峰值包络**（门限要挡住噪声峰值而不只是最安静瞬间）+ **绝对阈值兜底**（仿 FastLED PR #2322：静音判断不能只依赖自适应估计）；门限 = `max(底噪×2.0, 包络×1.10)` 且不低于绝对下限。映射窗口额外跟踪"近期最小值" `win_lo`（下降 300 ms / 上升 2 s，钳位在 `[峰值/4, 峰值×0.84]`），窗口收窄时输出下限抬到 4 圈——大音量/压缩音乐下窗口自动贴合真实动态范围，柱体行程从约 2.3 圈放大到 6.3 圈且不起零。
+- **量程双速释放**（v4.24.0，四个音频模式共用）：信号低于峰值 ×0.25（已落在各模式相对门限之下、映射输出本来就是 0 的背景区）时，量程释放时间常数从 3 s 改为 800 ms——音量骤降后 1~2 秒重新收拢，而不是暗上近 10 秒；其余情况仍是 3 s 慢释放，既有观感不变。
 - **频谱 3 重力球**：6 列各一球，目标高度 = 频段电平；下落按 g = 80 圈/s²、触底恢复系数 0.45、速度 < 0.23 圈/s 即停；余晖按 dt 指数衰减（τ = 101 ms）；球在空中保持高亮、贴地后随电平变暗直至熄灭。
 - **亮度档补偿与 Gamma**：`s_tone_tab[5][256]` 按 20/40/60/80/100 % 亮度档做明暗对比补偿，再经 `ws2812_gamma_encode()` 反查 gamma 表编码，使视觉亮度近似线性于等级。
 - **渲染与刷新调度**（[`app_main.c`](src/app/app_main.c)）：音频链路只产生内容（`s_render_dirty`）；`render_frame()` 在各模式中统一消费脏标记并触发一次 `ws2812_refresh()`；`ws2812_is_busy()` 时直接返回不丢帧。频谱模式没有内容帧时不刷屏，断流 200 ms 时按 200 Hz 喂全 0 让柱高 / 峰值 / 球自然回落。
@@ -232,14 +238,14 @@ stateDiagram-v2
 - **故障**：FAULT 清屏熄灭；3 s 后重初始化 I2S + 麦克风状态再自检，失败 3 次进入 SAFE。
 - **安全模式**：仅将亮度限制在 ≤ 40 %，不锁死功能与配色（短按 / 长按仍有效）；由 `wdt_safe_mode_required()` 独立判定。
 - **看门狗**：IWDG 2 s（LSI 40 kHz / 64 × 1250）；主循环健康检查失败时不喂狗；`DBGMCU->CR |= DBG_IWDG_STOP` 使 SWD halt 时不误复位；复位原因与连续 IWDG 复位次数存 `.noinit`（掉电不清），连续 3 次 IWDG 复位进入 SAFE 限亮。
-- **参数存储**：`magic + version + seq + body + CRC32`，A/B 双页交替写入（16 bit 半字编程），任一份有效即可恢复；非法或已删除模式号（如旧版 `func=5`）自动回落常亮。
+- **参数存储**：`magic + version + seq + body + CRC32`，A/B 双页交替写入（16 bit 半字编程），任一份有效即可恢复；模式号越界自动回落常亮；落盘延迟合并（见 [1.2](#12-按键操作单颗按键pb0)）。
 - **日志**：PA9 单向输出，`[级别][标签] 内容`，中断 + 256 B 环形缓冲不阻塞主循环；`LOG_LEVEL=2`（E/W/I）。
 
 ### 3.4 可调参数一览
 
 | 位置 | 参数 | 默认 | 作用 |
 |---|---|---|---|
-| [`board_config.h`](include/board_config.h) | `WS2812_COUNT` / `WS2812_PER_TURN` | 84 / 6 | 灯珠总数与每圈颗数（须整除；`CFG_FFT_BANDS` 必须等于每圈颗数，编译期 `#error` 校验） |
+| [`board_config.h`](include/board_config.h) | `WS2812_COUNT` / `WS2812_PER_TURN` | 96 / 6 | 灯珠总数与每圈颗数（须整除；`CFG_FFT_BANDS` 必须等于每圈颗数，编译期 `#error` 校验） |
 | [`board_config.h`](include/board_config.h) | `CFG_FFT_N` / `CFG_FFT_HOP` | 256 / 44 | FFT 点数与滑窗步进（帧率 = 8789 / hop） |
 | [`board_config.h`](include/board_config.h) | `CFG_MIC_RING_SIZE` | 512 | 采样环形缓冲（2 的幂） |
 | [`board_config.h`](include/board_config.h) | `WS2812_REFRESH_MS` | 5 | 显示刷新周期（200 Hz） |
@@ -247,7 +253,11 @@ stateDiagram-v2
 | [`app_spectrum.c`](src/app/app_spectrum.c) | `s_noise_floor[6]` / `s_band_gain[6]` | 见 [3.2](#32-数据链路) | 各频段底噪门限 / 增益均衡（按实测环境标定） |
 | [`app_spectrum.c`](src/app/app_spectrum.c) | `WATERFALL_STEP_MS` | 55 | 瀑布滚动间隔 |
 | [`app_spectrum.c`](src/app/app_spectrum.c) | `BAND_ATTACK_TAU_MS` / `BAND_RELEASE_TAU_MS` | 35 / 180 | 频段包络时间常数（ms，按 dt 与帧率无关） |
-| [`app_spectrum.c`](src/app/app_spectrum.c) | `BAR_ATTACK_TAU_MS` / `BAR_RELEASE_TAU_MS` / `BAR_PEAK_HOLD_MS` | 10 / 130 / 250 | 单柱包络与峰值保持 |
+| [`app_spectrum.c`](src/app/app_spectrum.c) | `BAR_TAU_UP_MS` / `BAR_TAU_DN_MS` / `BAR_PEAK_HOLD_MS` | 80 / 200 / 250 | 柱体包络（上升 / 下降）与峰值保持 |
+| [`app_spectrum.c`](src/app/app_spectrum.c) | `BAR_GATE_HOLD_MS` / `BAR_GATE_HYST` | 600 / 180 | 噪声门关门延时与迟滞 |
+| [`app_spectrum.c`](src/app/app_spectrum.c) | `LOUD_GATE_OPEN_PCT` / `LOUD_PEAK_ENV_*` / `LOUD_GATE_ABS_*` | 200 / 见源码 / 4000·2500 | 响度模式自适应噪声门限 |
+| [`app_spectrum.c`](src/app/app_spectrum.c) | `LOUD_WIN_*` / `LOUD_TAU_UP_MS` / `LOUD_TAU_DN_MS` | 见源码 / 80 / 200 | 响度模式滑动窗口与包络 |
+| [`app_spectrum.c`](src/app/app_spectrum.c) | `BAR_FAST_REL_RATIO_Q8` / `BAR_FAST_RELEASE_TAU_MS` | 64 / 800 | 量程双速释放（背景区快放） |
 | [`app_spectrum.c`](src/app/app_spectrum.c) | `GRAV_G_Q8` / `GRAV_BOUNCE_NUM` / `GRAV_TRAIL_TAU_MS` | 20480 / 116 / 101 | 重力球加速度 / 弹性 / 余晖 |
 | [`fft_tables.inc`](src/middleware/fft_tables.inc) | `s_band_edge[7]` / `s_band_pink[6]` | 见 [3.2](#32-数据链路) | 频段边界与粉噪补偿 |
 | [`board_config.h`](include/board_config.h) | `CFG_AUDIO_TEST_SIGNAL` | 关闭 | 打开后用内部合成三音测试信号（约 225 / 900 / 2700 Hz 三角波，轮换门控）绕过麦克风验证显示链路 |
@@ -313,7 +323,7 @@ stateDiagram-v2
 ```
 MusicSpectrumLight/
 ├── README.md                        # 本文档
-├── CHANGELOG.md                     # v4.1.0 ~ v4.23.16 完整开发与调参记录
+├── CHANGELOG.md                     # v4.1.0 ~ v4.24.0 完整开发与调参记录
 ├── LICENSE                          # MIT License（Copyright (c) 2026 misterjcs）
 ├── platformio.ini                   # PlatformIO 工程配置（bluepill_f103c8，ST-Link）
 ├── include/
@@ -330,33 +340,34 @@ MusicSpectrumLight/
 │   ├── drivers/                     # inmp441（抽取+滑窗）/ ws2812（配色+Gamma+码流）
 │   ├── middleware/                  # fft_q15 / key / param / wdt / log
 │   └── app/                         # app_main 状态机 / app_spectrum / app_light
-├── releases/v4.22.0/                # 终版固件 bin/elf、源码快照、SHA256、发布说明
+├── releases/v4.24.0/                # 当前版本固件 bin/elf、源码快照、SHA256、发布说明
 └── .vscode/extensions.json          # 推荐扩展（PlatformIO IDE）
 ```
 
-> 目录总览：仓库首页可直接浏览 [`src/`](src/) · [`include/`](include/) · [`ld/`](ld/) · [`docs/`](docs/) · [`releases/v4.22.0/`](releases/v4.22.0/)。
+> 目录总览：仓库首页可直接浏览 [`src/`](src/) · [`include/`](include/) · [`ld/`](ld/) · [`docs/`](docs/) · [`releases/v4.24.0/`](releases/v4.24.0/)。
 
 ## 6. 验证情况
 
-- **编译**：PlatformIO 6.1.18 + ststm32 20.1.0 + arm-none-eabi-gcc 7.2.1，0 error / 0 warning；固件 `4.22.0` / `C8-I2S2-TOUCH-SPI`。
-- **资源**：Flash 17,244 B（26.3 %）/ RAM 9,516 B（46.5 %），`.ramfunc` 688 B（v4.23.0 灯柱 84→96 颗扩容、v4.23.1~16 频谱观感迭代后重编）。
+- **编译**：PlatformIO 6.1.18 + ststm32 20.1.0 + arm-none-eabi-gcc 7.2.1，0 error / 0 warning；固件 `4.24.0` / `C8-I2S2-TOUCH-SPI`。
+- **资源**：Flash 18,700 B（28.5 %）/ RAM 9,876 B（48.2 %），`.ramfunc` 688 B（v4.23.0 灯柱 84→96 颗扩容、v4.23.1~16 频谱观感迭代、v4.24.0 响度模式与六柱重做后重编）。
 - **上板验证**（v4.22.0 及此前版本）：
   - WS2812 整条 84 颗单色无杂色，帧首码元补偿后低亮度无首颗闪烁；
   - SPI2 模拟 I2S 采样链路闭环：槽计数约 35.16 k/s（Fs 17.58 kHz），滑窗 FFT 帧率实测约 200 FPS，`overrun=0`；
   - 频谱1 / 2 / 3 渲染、各手势、Flash 参数保存与回读、断流补 0、FAULT 重试、SAFE 限亮、频谱3 余晖按 dt 衰减（注入 200 运行 100 ms 后读回 75，理论 e⁻¹≈72）均已上板读 RAM 核对。
-- **未覆盖**：不同环境噪声下的底噪门限 `s_noise_floor` 需要按现场重标；未适配 C8 以外型号。
+- **v4.24.0 读 RAM 实测**（ST-Link halt + dump，全程零溢出、帧率 199.8 Hz）：
+  - 响度模式：安静环境 30/30 帧噪声门全关、柱体全灭（噪声点不亮）；小声音乐能顶开门（门限 6377）；大音量行程 6.3 圈、0/24 帧落零、底噪完全冻结不被音乐顶高；
+  - 响度模式量程双速释放：一次峰值 12191 在约 2 秒内回落到 3530（改动前同幅度需约 10 秒）；
+  - 全工程走查：修掉 `log2_q8(0)` 死循环隐患、Flash 擦除阻塞音频、RMS 溢出截断、底噪子窗全掉帧污染统计等 4 处。
+- **未覆盖**：频谱2 / 频谱1 / 频谱3 的定值底噪 `s_noise_floor` 仍需按现场重标（响度模式已改为在线自适应）；未适配 C8 以外型号。
 
 ## 7. 版本与发布
 
-- **当前版本**：`v4.23.16`（五态模式，96 颗 / 16 圈，自适应量程 + 相对峰值门限 + 基础亮灯）。
-- **发布归档**：[`releases/v4.23.16/`](releases/v4.23.16/)
-  - [`music-spectrum-light_v4.23.16_c8t6.bin`](releases/v4.23.16/music-spectrum-light_v4.23.16_c8t6.bin)（17,244 B，SHA256 `d4127913…fa56bf7f`）
-  - [`music-spectrum-light_v4.23.16_c8t6.elf`](releases/v4.23.16/music-spectrum-light_v4.23.16_c8t6.elf)、[`source_v4.23.16.zip`](releases/v4.23.16/source_v4.23.16.zip)、[`SHA256SUMS.txt`](releases/v4.23.16/SHA256SUMS.txt)、[`RELEASE_NOTES.md`](releases/v4.23.16/RELEASE_NOTES.md)
-- **历史归档**：[`releases/v4.22.0/`](releases/v4.22.0/)（84 颗 / 14 圈终版）
-  - [`music-spectrum-light_v4.22.0_c8t6.bin`](releases/v4.22.0/music-spectrum-light_v4.22.0_c8t6.bin)（17,932 B，SHA256 `3caa7109…5aa7cbe00`）
-  - [`music-spectrum-light_v4.22.0_c8t6.elf`](releases/v4.22.0/music-spectrum-light_v4.22.0_c8t6.elf)、[`source_v4.22.0.zip`](releases/v4.22.0/source_v4.22.0.zip)、[`SHA256SUMS.txt`](releases/v4.22.0/SHA256SUMS.txt)、[`GITHUB_RELEASE.md`](releases/v4.22.0/GITHUB_RELEASE.md)
+- **当前版本**：`v4.24.0`（六态模式：常亮 / 流动 / **响度** / 频谱1 / **频谱2 六柱** / 频谱3；96 颗 / 16 圈）。
+- **发布归档**：[`releases/v4.24.0/`](releases/v4.24.0/)（待上传 GitHub）
+  - [`music-spectrum-light_v4.24.0_c8t6.bin`](releases/v4.24.0/music-spectrum-light_v4.24.0_c8t6.bin)、[`.elf`](releases/v4.24.0/music-spectrum-light_v4.24.0_c8t6.elf)、[`source_v4.24.0.zip`](releases/v4.24.0/source_v4.24.0.zip)、[`SHA256SUMS.txt`](releases/v4.24.0/SHA256SUMS.txt)、[`RELEASE_NOTES.md`](releases/v4.24.0/RELEASE_NOTES.md)
+- **历史归档**：[`releases/v4.23.16/`](releases/v4.23.16/)（五态模式，频谱2 单柱定版）、[`releases/v4.22.0/`](releases/v4.22.0/)（84 颗 / 14 圈终版）
 - **源码仓库**：<https://github.com/misterjcs/MusicSpectrumLight>
-- **GitHub Release**：待发布 v4.23.16 后更新；上一发布页 <https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>。
+- **GitHub Release**：v4.24.0 待上传；上一发布页 <https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>。
 - **完整版本记录**：见 [CHANGELOG.md](CHANGELOG.md)。
 - **设计参考**：频谱频段聚合 / 粉噪补偿 / 噪声门 / 快起慢落 / 2D GEQ 渲染思路参考了开源项目 [WLED](https://github.com/wled/WLED) 的 audioreactive 与 2DGEQ 实现，本工程为独立 C 语言实现（无浮点、全部定点）。
 
