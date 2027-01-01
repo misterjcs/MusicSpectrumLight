@@ -27,9 +27,12 @@ typedef enum {
 } app_state_t;
 
 #define ERR_MIC_TIMEOUT  1U
-/* 频谱2 单柱取人声频段: bin 4..100 ≈ 137Hz~3.43kHz, 粉噪补偿 115% */
-#define SPECTRUM2_BIN_LO    4U
-#define SPECTRUM2_BIN_HI    100U
+/* 频谱2 单柱取全频段能量: bin 2..126 ≈ 69Hz~4.32kHz(v4.23.12 宽化, 原 4..100
+ * ≈137Hz~3.43kHz 偏人声; v4.23.15 上沿对齐频谱1/3 的 band5 边界 4.32kHz)。
+ * 音乐风格普适: 纯低音(电子舞曲)、纯高音(镲片/hi-hat)都能驱动单柱;
+ * 峰值被多 bin 平均稀释的问题由自适应量程自动补偿 */
+#define SPECTRUM2_BIN_LO    2U
+#define SPECTRUM2_BIN_HI    126U
 #define SPECTRUM2_PINK_PCT  115U
 
 /* 频谱1(瀑布)/频谱2(单柱)/频谱3(重力球)共用麦克风采集/自检/故障流程 */
@@ -323,7 +326,7 @@ static void process_audio(uint32_t now)
 
     fft_q15_compute(s_pcm, CFG_FFT_N, s_mag, CFG_FFT_N / 2U);
     if (s_func == APP_FUNC_SPECTRUM2) {
-        /* 频谱2: 人声频段(bin 4..100)整体能量作为单柱幅度, 留在 s_bands[0] 便于回读标定 */
+        /* 频谱2: 全频段(bin 2..126)整体能量作为单柱幅度, 留在 s_bands[0] 便于回读标定 */
         s_bands[0] = fft_q15_range_avg(s_mag, CFG_FFT_N / 2U,
                                        SPECTRUM2_BIN_LO, SPECTRUM2_BIN_HI,
                                        SPECTRUM2_PINK_PCT);
@@ -403,6 +406,7 @@ void app_poll(void)
         process_audio(now);
         if (inmp441_frame_count() >= 10U) {
             s_state = ST_RUN;
+            s_retry_cnt = 0U;   /* 恢复成功清零: 不让历史失败占用后续重试预算(v4.23.12) */
             LOG_I("APP", "self test PASS, mic frames=%lu",
                   (unsigned long)inmp441_frame_count());
         } else if ((now - s_st_tick) > 800U) {

@@ -1,12 +1,12 @@
 # 音乐频谱灯 · STM32F103C8T6
 
-一根 **84 颗 WS2812 螺旋灯柱** + **INMP441 数字麦克风** 构成的桌面音乐频谱灯：实时采集音频做 256 点 FFT，驱动灯柱以瀑布、单柱、重力球三种频谱灯效随音乐律动，另带常亮、流动两种氛围模式；单颗按键完成全部操作，参数掉电保存。
+一根 **96 颗 WS2812 螺旋灯柱** + **INMP441 数字麦克风** 构成的桌面音乐频谱灯：实时采集音频做 256 点 FFT，驱动灯柱以瀑布、单柱、重力球三种频谱灯效随音乐律动，另带常亮、流动两种氛围模式；单颗按键完成全部操作，参数掉电保存。
 
 - MCU：STM32F103C8T6（72 MHz，64 KB Flash / 20 KB SRAM，LQFP48）
-- 显示：WS2812 × 84（每圈 6 颗 × 14 圈，螺旋缠绕，GRB）
+- 显示：WS2812 × 96（每圈 6 颗 × 16 圈，螺旋缠绕，GRB）
 - 采集：INMP441 全向数字麦克风（I2S，3.3 V）
 - 交互：单颗按键，**电容触摸模块（TTP223）或普通轻触按键均可**（单 / 双 / 长 / 超长按）
-- 固件：裸机 C99（CMSIS，无 RTOS），PlatformIO 构建，**v4.22.0 终版**
+- 固件：裸机 C99（CMSIS，无 RTOS），PlatformIO 构建，**v4.23.16**
 
 > **文档说明**：本 [`README`](README.md)、[`CHANGELOG`](CHANGELOG.md) 与[发布说明](releases/v4.22.0/RELEASE_NOTES.md)由 AI 助手（WorkBuddy）依据源码与开发记录整理生成、经作者审核；硬件方案、固件实现与实测数据均来自作者。
 
@@ -35,9 +35,9 @@
 |---|---|---|
 | 1 | 常亮 | 整柱常亮，6 种色温 / 配色可选，彩色沿柱高渐变 |
 | 2 | 流动 | 彩色：色相约 5.76 s 沿螺旋流动一圈；白色：一条暗谷带约 2.4 s 扫过，首尾闭合无跳变 |
-| 3 | **频谱1 · 瀑布** | 6 频段 × 14 行：列 = 低→高 6 个对数频段（约 69 Hz ~ 4.29 kHz），行 = 时间历史；每 55 ms 上移一行（约 0.77 s 历史），越旧越暗；频段电平驱动每格亮度 |
-| 4 | **频谱2 · 单柱 + 重力峰值** | 整柱只显示人声频段（约 137 Hz ~ 3.43 kHz）强度：14 圈单柱，底暗顶亮、顶圈按亚级高度部分点亮；顶部一颗「峰值环」被柱顶顶起，随后按重力自由落体回落并停在柱顶 |
-| 5 | **频谱3 · 重力球** | 6 频段各占一列，每列一颗球：能量把球顶到对应高度，回落时按 g = 80 圈/s² 自由落体、触底按恢复系数 0.45 弹跳，带按时间的余晖拖尾 |
+| 3 | **频谱1 · 瀑布** | 6 频段 × 16 行：列 = 低→高 6 个对数频段（约 69 Hz ~ 4.29 kHz），行 = 时间历史；每 55 ms 上移一行（约 0.88 s 历史），越旧越暗；自适应量程（真峰值保持 + 3 s 慢落）+ 相对峰值 1/3 门限拉开层次，底圈始终保持约 20% 微亮基础亮灯 |
+| 4 | **频谱2 · 单柱 + 重力峰值** | 整柱显示全频段（约 69 Hz ~ 4.32 kHz）总强度：16 圈单柱，底暗顶亮、顶圈按亚级高度部分点亮；独立自适应量程 + 相对峰值 1/4 门限，对称 200 ms 包络，柱体全灭时底圈约 20% 微亮；顶部一颗「峰值环」被柱顶顶起，随后按重力自由落体回落并停在柱顶 |
+| 5 | **频谱3 · 重力球** | 6 频段各占一列，每列一颗球：目标高度 = 频段电平 × 200%（钳位柱顶），回落时按 g = 80 圈/s² 自由落体、触底按恢复系数 0.45 弹跳，带余晖拖尾；落底保持约 20% 常亮 |
 
 6 种配色（单击循环）：暖白 3000K → 中性白 4500K → 冷白 6500K → 彩虹 → 马卡龙（6 色）→ 多巴胺（5 色）。白色配色下频谱用色温显示，彩色配色按列（频段）或高度取色。
 
@@ -55,7 +55,7 @@
 - 板载 PC13 指示灯做事件应答（单击 1 闪 / 双击 2 闪 / 长按 3 闪 / 超长按 4 闪，各 100 ms），无串口也能核对按键识别。
 - 配色、模式、亮度、熄灯状态写入 Flash 双备份区，掉电保持。
 
-### 1.3 关键指标（v4.22.0）
+### 1.3 关键指标（v4.23.16）
 
 | 项目 | 数值 |
 |---|---|
@@ -73,7 +73,7 @@
 |---|---|---|
 | STM32F103C8T6 最小系统板（BluePill 等，含 8 MHz 晶振与 3.3 V LDO） | 1 | SWD 下载，PA9 引出串口日志 |
 | INMP441 数字麦克风模块 | 1 | 3.3 V 供电，I2S 输出（L/R 选声道） |
-| WS2812 5 V 灯珠 / 灯带 | 84 | 每圈 6 颗 × 14 圈，螺旋绕在圆柱外壁 |
+| WS2812 5 V 灯珠 / 灯带 | 96 | 每圈 6 颗 × 16 圈，螺旋绕在圆柱外壁 |
 | 按键（二选一）：TTP223 单通道电容触摸模块 **或** 普通轻触按键 | 1 | 均接 PB0–GND、低电平有效；触摸模块为点动输出（未触摸为高），轻触按键直接短接到 GND（内部上拉） |
 | 2N7002 N 沟道 MOSFET + 2.2 kΩ / 10 kΩ / 330 Ω 电阻 | 各 1 | WS2812 数据电平转换，见 2.3 |
 | ST-Link V2（SWD） | 1 | 烧录与调试 |
@@ -113,7 +113,7 @@
 | 0 | `111100000000b` | 0.444 µs / 0.889 µs |
 | 1 | `111111110000b` | 0.889 µs / 0.444 µs |
 
-- 每像素 3 字节 GRB × 12 = 36 字节，84 颗 = 3,024 字节，帧尾 72 字节 `0x00`（64 µs 复位低），`DMA1_Channel3` 搬运，主循环后台完成发送；
+- 每像素 3 字节 GRB × 12 = 36 字节，96 颗 = 3,072 字节，帧尾 72 字节 `0x00`（64 µs 复位低），`DMA1_Channel3` 搬运，主循环后台完成发送；
 - 查表编码（256×12 B 码表）+ 4 字节对齐缓冲，整帧编码约 0.05 ms；
 - 帧首第 1 个码元少发 1 个高比特（0 码 3 高 / 1 码 7 高），补偿 SPI 启动首个码元被拉长的瞬态，消除低亮度下首颗灯珠偶发突亮。
 
@@ -127,7 +127,7 @@
 | Ch4 | SPI2_RX → 麦克风 32 bit 槽 | Very High |
 | Ch5 | SPI2_TX → 麦克风哑元时钟 | Very High |
 
-**供电**：WS2812 5 V 独立供电、与 MCU 共地；实测 84 颗全亮时板载 3.3 V 会被拉低，因此灯带电源需单独走线。**本方案实物未接储能电容**，5 V 电源直接给灯带供电（作者实板即如此工作）；若在 100 % 亮度全白或低频重音处出现闪烁、灯色偏暗，可在灯带 5 V 与 GND 之间近端并 470~1000 µF 电解电容、加粗供电走线（可选改进，非必需）。INMP441 由 3.3 V 供电，SCK / WS / SD 三线与 MCU 需实测导通，SD 建议直接从焊盘飞线。
+**供电**：WS2812 5 V 独立供电、与 MCU 共地；实测 96 颗全亮时板载 3.3 V 会被拉低，因此灯带电源需单独走线。**本方案实物未接储能电容**，5 V 电源直接给灯带供电（作者实板即如此工作）；若在 100 % 亮度全白或低频重音处出现闪烁、灯色偏暗，可在灯带 5 V 与 GND 之间近端并 470~1000 µF 电解电容、加粗供电走线（可选改进，非必需）。INMP441 由 3.3 V 供电，SCK / WS / SD 三线与 MCU 需实测导通，SD 建议直接从焊盘飞线。
 
 **Flash 参数区**：占用最后两页 `0x0800FC00` / `0x0800FE00`（各 1 KB）；链接脚本 [`ld/STM32F103C8TX_FLASH.ld`](ld/STM32F103C8TX_FLASH.ld) 将程序区限制为 62 KB。
 
@@ -135,10 +135,10 @@
 
 | 部件 | 文件 / 来源 | 说明 |
 |---|---|---|
-| 灯罩（外壳） | MakerWorld **「沙丘」台灯套装版**（作者 JustPrintIt，2025-04-03 发布）：<https://makerworld.com.cn/zh/models/1099397-sha-qiu-tai-deng-tao-zhuang-ban> | 原模型为配合 Bambu Lamp Kit 001 设计；本项目用其打印灯罩套在 84 颗灯柱外，波浪纹让光带出柔和的沙丘纹理（见[上方实物效果图](#实物效果)）。**模型文件与许可协议以 MakerWorld 页面为准，本仓库不再分发其文件**，打印请前往原页面下载 |
+| 灯罩（外壳） | MakerWorld **「沙丘」台灯套装版**（作者 JustPrintIt，2025-04-03 发布）：<https://makerworld.com.cn/zh/models/1099397-sha-qiu-tai-deng-tao-zhuang-ban> | 原模型为配合 Bambu Lamp Kit 001 设计；本项目用其打印灯罩套在 96 颗灯柱外，波浪纹让光带出柔和的沙丘纹理（见[上方实物效果图](#实物效果)）。**模型文件与许可协议以 MakerWorld 页面为准，本仓库不再分发其文件**，打印请前往原页面下载 |
 | 接线底座 | [`docs/3d/base_wiring_mount.3mf`](docs/3d/base_wiring_mount.3mf)（作者自绘，3MF，标题「频谱灯」） | 外形约 Ø70 mm × 高 18 mm（Z 0 ~ 18 mm，含 0.5 mm 打印底边），装在灯柱底部用于支撑灯柱、收纳麦克风 / 电源与灯带接线；PLA 常规 0.2 mm 层高打印即可 |
 
-装配顺序：底座接好麦克风与灯带线 → 84 颗灯柱固定在底座上 → 盖上「沙丘」灯罩 → 上电（灯带 5 V 与 MCU 共地）。
+装配顺序：底座接好麦克风与灯带线 → 96 颗灯柱固定在底座上 → 盖上「沙丘」灯罩 → 上电（灯带 5 V 与 MCU 共地）。
 
 > 许可提醒：本仓库根 [`LICENSE`](LICENSE)（MIT）适用于本项目固件源码、文档与作者自绘的接线底座；「沙丘」灯罩为第三方模型，遵循其 MakerWorld 页面标注的许可，不在 MIT 授权范围内。
 
@@ -151,7 +151,7 @@ flowchart TB
     subgraph HW["硬件"]
         MIC["INMP441 数字麦克风"]
         KEY["按键（触摸模块 / 轻触）"]
-        LED["WS2812 螺旋灯柱 84 颗"]
+        LED["WS2812 螺旋灯柱 96 颗"]
     end
     subgraph BSP["bsp 板级层"]
         I2S["bsp_i2s：SPI2 模拟 I2S + DMA"]
@@ -263,7 +263,7 @@ stateDiagram-v2
 
 ### 4.1 步骤
 
-1. **备料**：按 [2.1](#21-物料清单bom) 的 BOM 采购；灯带按 84 颗剪好，绕柱时保证序号沿螺旋自下而上递增、每圈 6 颗。3D 打印件：[`docs/3d/base_wiring_mount.3mf`](docs/3d/base_wiring_mount.3mf)（接线底座）与 [2.4 节](#24-结构件与-3d-打印)链接的 MakerWorld「沙丘」灯罩。
+1. **备料**：按 [2.1](#21-物料清单bom) 的 BOM 采购；灯带按 96 颗剪好，绕柱时保证序号沿螺旋自下而上递增、每圈 6 颗。3D 打印件：[`docs/3d/base_wiring_mount.3mf`](docs/3d/base_wiring_mount.3mf)（接线底座）与 [2.4 节](#24-结构件与-3d-打印)链接的 MakerWorld「沙丘」灯罩。
 2. **接线**：按 [2.2 接线表](#22-接线表) 接线。重点检查：INMP441 的 **L/R 必须接 GND 或 VDD**（悬空无输出），VDD 只接 3.3 V；WS2812 数据经 2N7002 电平转换到 PA7；灯带 5 V 独立供电并与 MCU 共地；按键接 PB0–GND（电容触摸模块或普通轻触按键均可）。
 3. **准备环境**：VS Code + PlatformIO IDE 插件（推荐扩展见 [`.vscode/extensions.json`](.vscode/extensions.json)），或命令行 `pip install platformio`。已验证组合：PlatformIO 6.1.18、平台 `ststm32` 20.1.0、`arm-none-eabi-gcc` 7.2.1。
 4. **编译**：
@@ -287,7 +287,7 @@ stateDiagram-v2
 
 全部在 [`include/board_config.h`](include/board_config.h)：
 
-1. `WS2812_COUNT` / `WS2812_PER_TURN`：默认 84 颗 / 每圈 6 颗；`WS2812_COUNT % WS2812_PER_TURN` 必须为 0。
+1. `WS2812_COUNT` / `WS2812_PER_TURN`：默认 96 颗 / 每圈 6 颗；`WS2812_COUNT % WS2812_PER_TURN` 必须为 0。
 2. `PIN_*` 引脚宏：实际接线不同时只改这里，业务层无裸端口号。
 3. `CFG_KEY_TOUCH_ACTIVE_HIGH`：默认 0（低电平有效），电容触摸模块与普通轻触按键都适用；若所用触摸模块为高有效输出改为 1。
 4. `CFG_IWDG_RELOAD`：默认 2 s（LSI 典型 40 kHz，偏差大时调整）。
@@ -313,7 +313,7 @@ stateDiagram-v2
 ```
 MusicSpectrumLight/
 ├── README.md                        # 本文档
-├── CHANGELOG.md                     # v4.1.0 ~ v4.22.0 完整开发与调参记录
+├── CHANGELOG.md                     # v4.1.0 ~ v4.23.16 完整开发与调参记录
 ├── LICENSE                          # MIT License（Copyright (c) 2026 misterjcs）
 ├── platformio.ini                   # PlatformIO 工程配置（bluepill_f103c8，ST-Link）
 ├── include/
@@ -339,7 +339,7 @@ MusicSpectrumLight/
 ## 6. 验证情况
 
 - **编译**：PlatformIO 6.1.18 + ststm32 20.1.0 + arm-none-eabi-gcc 7.2.1，0 error / 0 warning；固件 `4.22.0` / `C8-I2S2-TOUCH-SPI`。
-- **资源**：Flash 16,964 B（25.9 %）/ RAM 9,016 B（44.0 %），`.ramfunc` 688 B；重编产物与 [`releases/v4.22.0/SHA256SUMS.txt`](releases/v4.22.0/SHA256SUMS.txt) 一致。
+- **资源**：Flash 17,244 B（26.3 %）/ RAM 9,516 B（46.5 %），`.ramfunc` 688 B（v4.23.0 灯柱 84→96 颗扩容、v4.23.1~16 频谱观感迭代后重编）。
 - **上板验证**（v4.22.0 及此前版本）：
   - WS2812 整条 84 颗单色无杂色，帧首码元补偿后低亮度无首颗闪烁；
   - SPI2 模拟 I2S 采样链路闭环：槽计数约 35.16 k/s（Fs 17.58 kHz），滑窗 FFT 帧率实测约 200 FPS，`overrun=0`；
@@ -348,12 +348,15 @@ MusicSpectrumLight/
 
 ## 7. 版本与发布
 
-- **当前版本**：`v4.22.0`（终版，五态模式）。
-- **发布归档**：[`releases/v4.22.0/`](releases/v4.22.0/)
+- **当前版本**：`v4.23.16`（五态模式，96 颗 / 16 圈，自适应量程 + 相对峰值门限 + 基础亮灯）。
+- **发布归档**：[`releases/v4.23.16/`](releases/v4.23.16/)
+  - [`music-spectrum-light_v4.23.16_c8t6.bin`](releases/v4.23.16/music-spectrum-light_v4.23.16_c8t6.bin)（17,244 B，SHA256 `d4127913…fa56bf7f`）
+  - [`music-spectrum-light_v4.23.16_c8t6.elf`](releases/v4.23.16/music-spectrum-light_v4.23.16_c8t6.elf)、[`source_v4.23.16.zip`](releases/v4.23.16/source_v4.23.16.zip)、[`SHA256SUMS.txt`](releases/v4.23.16/SHA256SUMS.txt)、[`RELEASE_NOTES.md`](releases/v4.23.16/RELEASE_NOTES.md)
+- **历史归档**：[`releases/v4.22.0/`](releases/v4.22.0/)（84 颗 / 14 圈终版）
   - [`music-spectrum-light_v4.22.0_c8t6.bin`](releases/v4.22.0/music-spectrum-light_v4.22.0_c8t6.bin)（17,932 B，SHA256 `3caa7109…5aa7cbe00`）
   - [`music-spectrum-light_v4.22.0_c8t6.elf`](releases/v4.22.0/music-spectrum-light_v4.22.0_c8t6.elf)、[`source_v4.22.0.zip`](releases/v4.22.0/source_v4.22.0.zip)、[`SHA256SUMS.txt`](releases/v4.22.0/SHA256SUMS.txt)、[`GITHUB_RELEASE.md`](releases/v4.22.0/GITHUB_RELEASE.md)
 - **源码仓库**：<https://github.com/misterjcs/MusicSpectrumLight>
-- **GitHub Release**：<https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>（附件：bin / elf / source zip / SHA256SUMS / RELEASE_NOTES；发布说明见 [`releases/v4.22.0/RELEASE_NOTES.md`](releases/v4.22.0/RELEASE_NOTES.md)）。
+- **GitHub Release**：待发布 v4.23.16 后更新；上一发布页 <https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>。
 - **完整版本记录**：见 [CHANGELOG.md](CHANGELOG.md)。
 - **设计参考**：频谱频段聚合 / 粉噪补偿 / 噪声门 / 快起慢落 / 2D GEQ 渲染思路参考了开源项目 [WLED](https://github.com/wled/WLED) 的 audioreactive 与 2DGEQ 实现，本工程为独立 C 语言实现（无浮点、全部定点）。
 

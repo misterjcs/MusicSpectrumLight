@@ -27,8 +27,9 @@ typedef enum {
 
 typedef struct {
     uint8_t   stable;          /* 0=按下, 1=释放 (已按极性归一) */
+    uint8_t   last_raw;        /* 最近一次采到的原始电平(判"新跳变"用) */
     uint8_t   phase;           /* key_phase_t */
-    uint32_t  last_edge_ms;    /* 上次电平跳变时刻, 消抖 */
+    uint32_t  last_edge_ms;    /* 原始电平最近一次跳变时刻, 消抖窗口起点 */
     uint32_t  press_start_ms;  /* 按下稳定时刻 */
     uint32_t  release_ms;      /* 短按松开稳定时刻, 双击窗口起点 */
     uint8_t   xlong_fired;
@@ -62,6 +63,7 @@ void key_init(void)
 {
     memset(&s_key, 0, sizeof(s_key));
     s_key.stable = 1U;
+    s_key.last_raw = 1U;
     s_key.phase = (uint8_t)KS_IDLE;
     s_init_ms = bsp_get_tick();
     s_key.last_edge_ms = s_init_ms;
@@ -76,6 +78,7 @@ void key_poll(void)
     /* 触摸模块上电自校准期间输出可能抖动, 维持释放态不产生事件 */
     if ((now - s_init_ms) < CFG_KEY_POWERON_IGNORE_MS) {
         st->stable = 1U;
+        st->last_raw = 1U;
         st->phase = (uint8_t)KS_IDLE;
         st->last_edge_ms = now;
         return;
@@ -83,10 +86,20 @@ void key_poll(void)
 
     uint8_t raw = key_read();
 
-    /* 电平变化 -> 消抖确认后迁移状态 */
+    /* 消抖: 原始电平任何变化都重置窗口, 电平偏离稳定值持续
+     * CFG_KEY_DEBOUNCE_MS 才确认。
+     * 旧实现(v4.23.12 前)首次跳变即确认(last_edge_ms 还是上一次确认沿
+     * 的旧时刻, 窗口早已超时) -> 单次毛刺/触摸第一个抖动沿会直接当真;
+     * v4.23.12 首版只在 raw != stable 分支内更新 last_raw, 电平弹回
+     * 稳定值时窗口不重置 -> "按下->弹回->再按下"第二次仍按旧时刻立即
+     * 确认。此处统一: last_raw/last_edge_ms 跟随任何原始电平变化。 */
+    if (raw != st->last_raw) {
+        st->last_raw = raw;
+        st->last_edge_ms = now;
+    }
     if (raw != st->stable) {
         if ((now - st->last_edge_ms) < CFG_KEY_DEBOUNCE_MS) {
-            return;
+            return;                      /* 电平尚未稳定 */
         }
         st->stable = raw;
         st->last_edge_ms = now;

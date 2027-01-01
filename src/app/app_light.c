@@ -10,7 +10,7 @@
  *   FLOW_VALLEY_MS   : 白色方案暗谷沿螺旋走完整条灯带的时间
  *   FLOW_DARK_SPAN   : 白色方案暗谷沿螺旋方向的总颗数(约 3/7 条)
  *   FLOW_VALLEY_FLOOR: 暗谷最暗处亮度(0..255)
- *   位置用 Q8 定点 + 环形距离, 第 84 颗与第 1 颗首尾相连, 流动无跳变 */
+ *   位置用 Q8 定点 + 环形距离, 第 96 颗与第 1 颗首尾相连, 流动无跳变 */
 #define FLOW_HUE_MS        5760UL
 #define FLOW_VALLEY_MS     2400UL
 #define FLOW_DARK_SPAN     (WS2812_COUNT * 3U / 7U)
@@ -40,7 +40,7 @@ void app_light_flow(ws2812_palette_t palette, uint32_t now_ms)
     bool colorful = ws2812_palette_is_colorful(palette);
     uint16_t phase = (uint16_t)(((now_ms % FLOW_HUE_MS) * 360UL) / FLOW_HUE_MS);
     /* 暗谷中心位置(Q8 定点), 沿灯链环形反向推进(与彩色方案色相流动方向一致),
-     * 跨第 84 颗->第 1 颗连续 */
+     * 跨第 96 颗->第 1 颗连续 */
     uint32_t span_q8 = (uint32_t)WS2812_COUNT * 256UL;
     uint32_t t_ms = now_ms % FLOW_VALLEY_MS;
     uint32_t center_q8 = ((FLOW_VALLEY_MS - t_ms) * span_q8) / FLOW_VALLEY_MS;

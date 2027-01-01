@@ -19,9 +19,9 @@
 
 /* ---------------------------- 固件版本 ---------------------------- */
 #define FW_VERSION_MAJOR        4U
-#define FW_VERSION_MINOR        22U
-#define FW_VERSION_PATCH        0U
-#define FW_VERSION_STR          "4.22.0"
+#define FW_VERSION_MINOR        23U
+#define FW_VERSION_PATCH        16U
+#define FW_VERSION_STR          "4.23.16"
 #define HW_VERSION_STR          "C8-I2S2-TOUCH-SPI"
 
 /* ---------------------------- 时钟树 ------------------------------
@@ -30,7 +30,8 @@
  * I2S2CLK = SYSCLK = 72MHz (F103 无独立 I2S PLL)
  * 采样: SPI2 模拟 I2S, PCLK1/32 = 1.125MHz -> Fs = 1.125MHz/64 = 17578.125Hz
  * SPI1 = 72MHz / 8 = 9MHz -> 每个 WS2812 bit 12 个 SPI bit = 1.3333us
- * ------------------------------------------------------------------ */#define CFG_HSE_VALUE_HZ        8000000UL
+ * ------------------------------------------------------------------ */
+#define CFG_HSE_VALUE_HZ        8000000UL
 #define CFG_SYSCLK_HZ           72000000UL
 #define CFG_MIC_SAMPLE_RATE_HZ  17578U
 #define CFG_MIC_SCK_HZ          1125000UL       /* SPI2 SCK = PCLK1(36MHz)/32 */
@@ -93,12 +94,12 @@
  * 细高圆柱外壁缠绕一条螺旋灯带(自下而上), 序号 i 沿螺旋线递增。
  * 细高柱每圈不足 6 颗, 高度方向绕多圈: 第 r 圈的灯珠为
  *   i = r*WS2812_PER_TURN .. (r+1)*WS2812_PER_TURN - 1
- * 频谱(v4.12.0 瀑布图): 固定 pos 的 14 颗在同一竖直母线上 -> 6 列 freq 频段,
- * 14 圈为时间历史(ring0 最新、向上变旧), 每 WATERFALL_STEP_MS(55ms) 整体上移一行并写入新电平。
+ * 频谱(v4.12.0 瀑布图): 固定 pos 的 16 颗在同一竖直母线上 -> 6 列 freq 频段,
+ * 16 圈为时间历史(ring0 最新、向上变旧), 每 WATERFALL_STEP_MS(55ms) 整体上移一行并写入新电平。
  * 6 个对数频段约 69Hz~4.29kHz(低->高), 每列颜色由配色决定, 亮度=该格电平。
- * 默认: 每圈 6 颗 x 14 圈 = 84 颗 -> 6 频段 x 14 行时间滚动。
+ * 默认: 每圈 6 颗 x 16 圈 = 96 颗 -> 6 频段 x 16 行时间滚动。
  * ------------------------------------------------------------------ */
-#define WS2812_COUNT            84U
+#define WS2812_COUNT            96U
 #define WS2812_PER_TURN         6U
 #define WS2812_RINGS            (WS2812_COUNT / WS2812_PER_TURN)
 #if CFG_FFT_BANDS != WS2812_PER_TURN
