@@ -314,7 +314,7 @@ stateDiagram-v2
 MusicSpectrumLight/
 ├── README.md                        # 本文档
 ├── CHANGELOG.md                     # v4.1.0 ~ v4.22.0 完整开发与调参记录
-├── LICENSE                          # MIT License（Copyright (c) 2026 ChenGu）
+├── LICENSE                          # MIT License（Copyright (c) 2026 misterjcs）
 ├── platformio.ini                   # PlatformIO 工程配置（bluepill_f103c8，ST-Link）
 ├── include/
 │   └── board_config.h               # 唯一硬件/业务配置入口（引脚、参数、阈值、版本）
@@ -350,14 +350,14 @@ MusicSpectrumLight/
 - **发布归档**：`releases/v4.22.0/`
   - `music-spectrum-light_v4.22.0_c8t6.bin`（17,932 B，SHA256 `3caa7109…5aa7cbe00`）
   - `music-spectrum-light_v4.22.0_c8t6.elf`、`source_v4.22.0.zip`、`SHA256SUMS.txt`、`RELEASE_NOTES.md`
-- **源码仓库**：GitHub 仓库 `MusicSpectrumLight`（发布后在此补充实际地址）
-- **GitHub Release**：发布说明与附件清单见 `releases/v4.22.0/GITHUB_RELEASE.md`（发布时以 tag `v4.22.0` 创建，附件为 bin / elf / source zip / SHA256SUMS）。
+- **源码仓库**：<https://github.com/misterjcs/MusicSpectrumLight>
+- **GitHub Release**：<https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>（附件：bin / elf / source zip / SHA256SUMS；发布说明见 `releases/v4.22.0/RELEASE_NOTES.md`）。
 - **完整版本记录**：见 [CHANGELOG.md](CHANGELOG.md)。
 - **设计参考**：频谱频段聚合 / 粉噪补偿 / 噪声门 / 快起慢落 / 2D GEQ 渲染思路参考了开源项目 WLED 的 audioreactive 与 2DGEQ 实现，本工程为独立 C 语言实现（无浮点、全部定点）。
 
 ## 8. 许可
 
-本项目固件源码、文档与作者自绘的 `docs/3d/base_wiring_mount.3mf` 采用 **MIT License**，详见 [LICENSE](LICENSE)（Copyright (c) 2026 ChenGu）。
+本项目固件源码、文档与作者自绘的 `docs/3d/base_wiring_mount.3mf` 采用 **MIT License**，详见 [LICENSE](LICENSE)（Copyright (c) 2026 misterjcs）。
 
 3D 打印灯罩来自 MakerWorld 第三方模型「沙丘」台灯套装版（作者 JustPrintIt），不随本仓库分发，其使用与再分发遵循原模型页面标注的许可。
 

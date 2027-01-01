@@ -4,7 +4,7 @@
 - 目标硬件：STM32F103C8T6（LQFP48, 64KB Flash / 20KB SRAM, 72MHz）
 - 硬件标识：`C8-I2S2-TOUCH-SPI`
 - 固件版本宏：`FW_VERSION = 4.22.0`（`include/board_config.h`）
-- 许可：MIT License（Copyright (c) 2026 ChenGu，见仓库根 `LICENSE`）
+- 许可：MIT License（Copyright (c) 2026 misterjcs，见仓库根 `LICENSE`）
 - 文档说明：本说明及 README / CHANGELOG 由 AI 助手（WorkBuddy）依据源码与调试记录整理生成，经作者审核
 
 ## 归档文件

@@ -67,11 +67,11 @@
 
 - 完整介绍（项目概述 / 硬件 / 软件 / 复刻说明）：仓库 `README.md`
 - 版本记录 v4.1.0 ~ v4.22.0：`CHANGELOG.md`
-- 许可证：MIT（Copyright (c) 2026 ChenGu）；说明文档由 AI 助手（WorkBuddy）依据源码与开发记录整理生成、经作者审核
+- 许可证：MIT（Copyright (c) 2026 misterjcs）；说明文档由 AI 助手（WorkBuddy）依据源码与开发记录整理生成、经作者审核
 
 ## 发布前检查清单（本地）
 
-- [x] `LICENSE`（MIT，ChenGu）已生成，README 第 8 节已去掉“待确认”
+- [x] `LICENSE`（MIT，misterjcs）已生成，README 第 8 节已去掉“待确认”
 - [x] README 已注明按键二选一（TTP223 或轻触按键）、实物未接储能电容
 - [x] README 已注明文档由 AI 整理生成
 - [x] Release 正文与附件清单已备好（本文件）
