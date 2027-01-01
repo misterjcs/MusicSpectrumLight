@@ -1,6 +1,6 @@
 # GitHub Release 草稿 · v4.22.0
 
-> 状态：**待发布**（本地已生成，尚未推送 GitHub）。上传仓库后按下面字段在 GitHub 创建 Release 即可，正文可直接复制「Release 正文」一节。
+> 状态：**已发布**。仓库 <https://github.com/misterjcs/MusicSpectrumLight>，Release <https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>（tag `v4.22.0`，附件 5 个：bin / elf / source zip / SHA256SUMS / RELEASE_NOTES）。本文件保留为发布记录，后续版本请按同样格式新建。
 
 ## 发布参数
 
@@ -79,4 +79,4 @@
 - [x] 接线底座 3mf 已放入 `docs/3d/base_wiring_mount.3mf`
 - [x] 外壳来源（MakerWorld「沙丘」台灯套装版）已在 README 2.4 与本节注明链接与许可边界
 - [x] 演示视频已放入 `docs/video/demo_dopamine_spectrum1.mp4` 并生成封面 `docs/images/03_demo_video_poster.jpg`
-- [ ] 仓库名与 GitHub ID 最终确认后推送
+- [x] 仓库名与 GitHub ID 最终确认后推送（misterjcs/MusicSpectrumLight，2027-01-01 发布）
