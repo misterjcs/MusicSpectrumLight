@@ -1,16 +1,22 @@
-# GitHub Release 草稿 · v4.22.0
+# GitHub Release 记录 · v4.22.0
 
-> 状态：**已发布**。仓库 <https://github.com/misterjcs/MusicSpectrumLight>，Release <https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>（tag `v4.22.0`，附件 5 个：bin / elf / source zip / SHA256SUMS / RELEASE_NOTES）。本文件保留为发布记录，后续版本请按同样格式新建。
+> 状态：**已发布**（2027-01-01）。
+> - 仓库：<https://github.com/misterjcs/MusicSpectrumLight>
+> - Release：<https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>
+> - tag：`v4.22.0`（指向本目录归档所在提交）；附件 5 个：bin / elf / source zip / SHA256SUMS / RELEASE_NOTES。
+> 本文件为发布记录，正文与线上 Release 保持一致；后续版本请按同样格式新建。
 
 ## 发布参数
 
 | 字段 | 值 |
 |---|---|
-| Tag | `v4.22.0`（本地已打附注标签，指向归档提交） |
+| 仓库 | <https://github.com/misterjcs/MusicSpectrumLight>（public，默认分支 `main`） |
+| Tag | `v4.22.0`（附注标签） |
 | Target | `main` |
 | Release title | `v4.22.0 — 音乐频谱灯终版（STM32F103C8T6）` |
-| 附件（Assets） | `music-spectrum-light_v4.22.0_c8t6.bin`、`music-spectrum-light_v4.22.0_c8t6.elf`、`source_v4.22.0.zip`、`SHA256SUMS.txt` |
-| 发布方式 | 上传仓库与 tag 后执行 `gh release create v4.22.0 --title "…" --notes-file …`，或在网页 Release 页粘贴正文并上传附件 |
+| Release URL | <https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0> |
+| 附件（Assets） | [`music-spectrum-light_v4.22.0_c8t6.bin`](https://github.com/misterjcs/MusicSpectrumLight/releases/download/v4.22.0/music-spectrum-light_v4.22.0_c8t6.bin)、[`music-spectrum-light_v4.22.0_c8t6.elf`](https://github.com/misterjcs/MusicSpectrumLight/releases/download/v4.22.0/music-spectrum-light_v4.22.0_c8t6.elf)、[`source_v4.22.0.zip`](https://github.com/misterjcs/MusicSpectrumLight/releases/download/v4.22.0/source_v4.22.0.zip)、[`SHA256SUMS.txt`](https://github.com/misterjcs/MusicSpectrumLight/releases/download/v4.22.0/SHA256SUMS.txt)、[`RELEASE_NOTES.md`](https://github.com/misterjcs/MusicSpectrumLight/releases/download/v4.22.0/RELEASE_NOTES.md) |
+| 仓库 topics | `stm32` `stm32f103` `ws2812` `fft` `music-visualizer` `spectrum-analyzer` `inmp441` `platformio` `embedded` `c` `led` |
 
 ## Release 正文
 
@@ -46,9 +52,9 @@
 
 **烧录**
 
-- 方式一：ST-Link 经 SWD 烧录 `music-spectrum-light_v4.22.0_c8t6.bin` 到 `0x08000000`（推荐）
-- 方式二：克隆仓库后 `pio run -t upload`
-- 固件 SHA-256：`3caa71098deb5e1ea7f1c4408a3cbacd6e078fa1542aa524f13093e5aa7cbe00`
+- 方式一：ST-Link 经 SWD 把本页附件 [`music-spectrum-light_v4.22.0_c8t6.bin`](https://github.com/misterjcs/MusicSpectrumLight/releases/download/v4.22.0/music-spectrum-light_v4.22.0_c8t6.bin) 烧录到 `0x08000000`（推荐）
+- 方式二：`git clone https://github.com/misterjcs/MusicSpectrumLight.git` 后 `pio run -t upload`
+- 固件 SHA-256：`3caa71098deb5e1ea7f1c4408a3cbacd6e078fa1542aa524f13093e5aa7cbe00`（见 [`SHA256SUMS.txt`](https://github.com/misterjcs/MusicSpectrumLight/releases/download/v4.22.0/SHA256SUMS.txt)）
 
 **硬件要点**
 
@@ -58,18 +64,19 @@
 
 **实物与结构件**
 
-- 实物照片（点灯效果、裸灯柱与底座）：仓库 `docs/images/`
-- 演示视频（安装完成后，多巴胺配色 · 频谱1 瀑布，18 s / 720×1280 / 1.1 MB）：仓库 `docs/video/demo_dopamine_spectrum1.mp4`，README 顶部有可点击封面
+- 实物照片：[`docs/images/`](https://github.com/misterjcs/MusicSpectrumLight/tree/main/docs/images)（[点灯效果](https://github.com/misterjcs/MusicSpectrumLight/blob/main/docs/images/01_dune_lamp_lit.jpg)、[裸灯柱与底座](https://github.com/misterjcs/MusicSpectrumLight/blob/main/docs/images/02_led_column_bare.jpg)）
+- 演示视频：[`docs/video/demo_dopamine_spectrum1.mp4`](https://github.com/misterjcs/MusicSpectrumLight/blob/main/docs/video/demo_dopamine_spectrum1.mp4)（安装完成后，多巴胺配色 · 频谱1 瀑布，18 s / 720×1280 / 1.1 MB；封面 [`03_demo_video_poster.jpg`](https://github.com/misterjcs/MusicSpectrumLight/blob/main/docs/images/03_demo_video_poster.jpg)）
 - 外壳 / 灯罩：3D 打印模型「沙丘」台灯套装版（MakerWorld，作者 JustPrintIt）—— <https://makerworld.com.cn/zh/models/1099397-sha-qiu-tai-deng-tao-zhuang-ban>（文件与许可以原页面为准，本仓库不分发）
-- 接线底座打印件：`docs/3d/base_wiring_mount.3mf`（作者自绘，约 Ø70 mm × 18 mm，MIT）
+- 接线底座打印件：[`docs/3d/base_wiring_mount.3mf`](https://github.com/misterjcs/MusicSpectrumLight/blob/main/docs/3d/base_wiring_mount.3mf)（作者自绘，约 Ø70 mm × 18 mm，MIT）
 
 **文档**
 
-- 完整介绍（项目概述 / 硬件 / 软件 / 复刻说明）：仓库 `README.md`
-- 版本记录 v4.1.0 ~ v4.22.0：`CHANGELOG.md`
-- 许可证：MIT（Copyright (c) 2026 misterjcs）；说明文档由 AI 助手（WorkBuddy）依据源码与开发记录整理生成、经作者审核
+- 完整介绍（项目概述 / 硬件 / 软件 / 复刻说明）：[`README.md`](https://github.com/misterjcs/MusicSpectrumLight/blob/main/README.md)
+- 版本记录 v4.1.0 ~ v4.22.0：[`CHANGELOG.md`](https://github.com/misterjcs/MusicSpectrumLight/blob/main/CHANGELOG.md)
+- 发布说明：[`RELEASE_NOTES.md`](https://github.com/misterjcs/MusicSpectrumLight/releases/download/v4.22.0/RELEASE_NOTES.md)
+- 许可证：[`LICENSE`](https://github.com/misterjcs/MusicSpectrumLight/blob/main/LICENSE)（MIT，Copyright (c) 2026 misterjcs）；说明文档由 AI 助手（WorkBuddy）依据源码与开发记录整理生成、经作者审核
 
-## 发布前检查清单（本地）
+## 发布前检查清单
 
 - [x] `LICENSE`（MIT，misterjcs）已生成，README 第 8 节已去掉“待确认”
 - [x] README 已注明按键二选一（TTP223 或轻触按键）、实物未接储能电容
@@ -80,3 +87,4 @@
 - [x] 外壳来源（MakerWorld「沙丘」台灯套装版）已在 README 2.4 与本节注明链接与许可边界
 - [x] 演示视频已放入 `docs/video/demo_dopamine_spectrum1.mp4` 并生成封面 `docs/images/03_demo_video_poster.jpg`
 - [x] 仓库名与 GitHub ID 最终确认后推送（misterjcs/MusicSpectrumLight，2027-01-01 发布）
+- [x] 材料内文件 / 章节引用已补全为可点击链接（README / CHANGELOG / RELEASE_NOTES 与线上 Release 正文同步）

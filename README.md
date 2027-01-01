@@ -8,7 +8,7 @@
 - 交互：单颗按键，**电容触摸模块（TTP223）或普通轻触按键均可**（单 / 双 / 长 / 超长按）
 - 固件：裸机 C99（CMSIS，无 RTOS），PlatformIO 构建，**v4.22.0 终版**
 
-> **文档说明**：本 README、CHANGELOG 与发布说明由 AI 助手（WorkBuddy）依据源码与开发记录整理生成、经作者审核；硬件方案、固件实现与实测数据均来自作者。
+> **文档说明**：本 [`README`](README.md)、[`CHANGELOG`](CHANGELOG.md) 与[发布说明](releases/v4.22.0/RELEASE_NOTES.md)由 AI 助手（WorkBuddy）依据源码与开发记录整理生成、经作者审核；硬件方案、固件实现与实测数据均来自作者。
 
 ## 实物效果
 
@@ -17,13 +17,13 @@
 | <img src="docs/images/01_dune_lamp_lit.jpg" width="330" alt="实物照片：套上沙丘灯罩点亮"> | <img src="docs/images/02_led_column_bare.jpg" width="330" alt="实物照片：84 颗 WS2812 螺旋灯柱与底座"> |
 
 - 左：套上 3D 打印「沙丘」灯罩后的点亮效果（彩色渐变 + 柔光波浪纹）；右：84 颗 WS2812 沿柱面螺旋缠绕（每圈 6 颗 × 14 圈）立在底座上，未装灯罩时可直接看到灯珠排列与色温 / 配色变化。
-- 结构件来源与打印文件见 2.4。
+- 结构件来源与打印文件见 [2.4 结构件与 3D 打印](#24-结构件与-3d-打印)。
 
 **演示视频**：安装完成后实测，**多巴胺配色 · 频谱1（瀑布）**，时长 18 s，720 × 1280，H.264 + AAC，约 1.1 MB。
 
 [<img src="docs/images/03_demo_video_poster.jpg" width="300" alt="演示视频封面：安装完成后，多巴胺配色，频谱1 瀑布">](docs/video/demo_dopamine_spectrum1.mp4)
 
-点击封面播放（或在仓库中打开 `docs/video/demo_dopamine_spectrum1.mp4`，GitHub 网页内可直接播放）。
+点击封面播放（或打开仓库中的 [`docs/video/demo_dopamine_spectrum1.mp4`](docs/video/demo_dopamine_spectrum1.mp4)，GitHub 网页内可直接播放；也可在 [Release 附件](https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0) 页查看）。
 
 ## 1. 项目概述
 
@@ -78,8 +78,8 @@
 | 2N7002 N 沟道 MOSFET + 2.2 kΩ / 10 kΩ / 330 Ω 电阻 | 各 1 | WS2812 数据电平转换，见 2.3 |
 | ST-Link V2（SWD） | 1 | 烧录与调试 |
 | USB-TTL 3.3 V 串口模块 | 可选 | 查看 PA9 日志（115200-8N1） |
-| 3D 打印结构件：灯罩 + 接线底座 | 各 1 | 灯罩按 2.4 的 MakerWorld 模型打印；接线底座见 `docs/3d/base_wiring_mount.3mf` |
-| 5 V 电源 | 1 | 灯带独立供电、与 MCU 共地；电源容量按灯珠手册与全亮电流留余量。**本方案实物未接储能电容**（直接供电，见 2.3；如全亮瞬间有闪烁可自行在灯带近端并 470~1000 µF 电解电容，属可选改进） |
+| 3D 打印结构件：灯罩 + 接线底座 | 各 1 | 灯罩按 [2.4](#24-结构件与-3d-打印) 的 MakerWorld 模型打印；接线底座见 [`docs/3d/base_wiring_mount.3mf`](docs/3d/base_wiring_mount.3mf) |
+| 5 V 电源 | 1 | 灯带独立供电、与 MCU 共地；电源容量按灯珠手册与全亮电流留余量。**本方案实物未接储能电容**（直接供电，见 [2.3](#23-关键设计说明)；如全亮瞬间有闪烁可自行在灯带近端并 470~1000 µF 电解电容，属可选改进） |
 
 ### 2.2 接线表
 
@@ -90,7 +90,7 @@
 | INMP441_SD | PB15 | SPI2_MOSI（1 线双向只收） | 16 bit 样本位于槽 bits23..8，右移 8 位提取 |
 | INMP441_L/R | GND 或 VDD | — | **必须接 GND 或 VDD，悬空 = 无输出**；固件双槽都收并自动跟踪有数据的声道 |
 | INMP441_VDD | 3.3 V | — | 勿接 5 V |
-| WS2812_DIN | PA7 | SPI1_MOSI | 经 2N7002 同相电平转换后到 DIN，见 2.3 |
+| WS2812_DIN | PA7 | SPI1_MOSI | 经 2N7002 同相电平转换后到 DIN，见 [2.3](#23-关键设计说明) |
 | WS2812_5V | 外部 5 V | — | 勿从 MCU 取电，与 MCU 共地 |
 | TCH / KEY | PB0 | GPIO 输入（内部上拉） | 接触摸模块输出或轻触按键一端（另一端 GND），按下 = 低电平；PB1 悬空未用 |
 | DBG_TX | PA9 | USART1_TX | 115200 日志（可选） |
@@ -129,18 +129,18 @@
 
 **供电**：WS2812 5 V 独立供电、与 MCU 共地；实测 84 颗全亮时板载 3.3 V 会被拉低，因此灯带电源需单独走线。**本方案实物未接储能电容**，5 V 电源直接给灯带供电（作者实板即如此工作）；若在 100 % 亮度全白或低频重音处出现闪烁、灯色偏暗，可在灯带 5 V 与 GND 之间近端并 470~1000 µF 电解电容、加粗供电走线（可选改进，非必需）。INMP441 由 3.3 V 供电，SCK / WS / SD 三线与 MCU 需实测导通，SD 建议直接从焊盘飞线。
 
-**Flash 参数区**：占用最后两页 `0x0800FC00` / `0x0800FE00`（各 1 KB）；链接脚本 `ld/STM32F103C8TX_FLASH.ld` 将程序区限制为 62 KB。
+**Flash 参数区**：占用最后两页 `0x0800FC00` / `0x0800FE00`（各 1 KB）；链接脚本 [`ld/STM32F103C8TX_FLASH.ld`](ld/STM32F103C8TX_FLASH.ld) 将程序区限制为 62 KB。
 
 ### 2.4 结构件与 3D 打印
 
 | 部件 | 文件 / 来源 | 说明 |
 |---|---|---|
-| 灯罩（外壳） | MakerWorld **「沙丘」台灯套装版**（作者 JustPrintIt，2025-04-03 发布）：<https://makerworld.com.cn/zh/models/1099397-sha-qiu-tai-deng-tao-zhuang-ban> | 原模型为配合 Bambu Lamp Kit 001 设计；本项目用其打印灯罩套在 84 颗灯柱外，波浪纹让光带出柔和的沙丘纹理（见上方实物效果图）。**模型文件与许可协议以 MakerWorld 页面为准，本仓库不再分发其文件**，打印请前往原页面下载 |
-| 接线底座 | `docs/3d/base_wiring_mount.3mf`（作者自绘，3MF，标题「频谱灯」） | 外形约 Ø70 mm × 高 18 mm（Z 0 ~ 18 mm，含 0.5 mm 打印底边），装在灯柱底部用于支撑灯柱、收纳麦克风 / 电源与灯带接线；PLA 常规 0.2 mm 层高打印即可 |
+| 灯罩（外壳） | MakerWorld **「沙丘」台灯套装版**（作者 JustPrintIt，2025-04-03 发布）：<https://makerworld.com.cn/zh/models/1099397-sha-qiu-tai-deng-tao-zhuang-ban> | 原模型为配合 Bambu Lamp Kit 001 设计；本项目用其打印灯罩套在 84 颗灯柱外，波浪纹让光带出柔和的沙丘纹理（见[上方实物效果图](#实物效果)）。**模型文件与许可协议以 MakerWorld 页面为准，本仓库不再分发其文件**，打印请前往原页面下载 |
+| 接线底座 | [`docs/3d/base_wiring_mount.3mf`](docs/3d/base_wiring_mount.3mf)（作者自绘，3MF，标题「频谱灯」） | 外形约 Ø70 mm × 高 18 mm（Z 0 ~ 18 mm，含 0.5 mm 打印底边），装在灯柱底部用于支撑灯柱、收纳麦克风 / 电源与灯带接线；PLA 常规 0.2 mm 层高打印即可 |
 
 装配顺序：底座接好麦克风与灯带线 → 84 颗灯柱固定在底座上 → 盖上「沙丘」灯罩 → 上电（灯带 5 V 与 MCU 共地）。
 
-> 许可提醒：本仓库根 `LICENSE`（MIT）适用于本项目固件源码、文档与作者自绘的接线底座；「沙丘」灯罩为第三方模型，遵循其 MakerWorld 页面标注的许可，不在 MIT 授权范围内。
+> 许可提醒：本仓库根 [`LICENSE`](LICENSE)（MIT）适用于本项目固件源码、文档与作者自绘的接线底座；「沙丘」灯罩为第三方模型，遵循其 MakerWorld 页面标注的许可，不在 MIT 授权范围内。
 
 ## 3. 软件方面
 
@@ -180,12 +180,12 @@ flowchart TB
 
 | 路径 | 职责 |
 |---|---|
-| `include/board_config.h` | 唯一硬件 / 业务配置入口：版本号、引脚、采样与 FFT 参数、WS2812 参数、时序阈值、Flash 参数页地址 |
-| `src/main.c` | 入口：时钟 → GPIO → UART → IWDG → `app_init()`，主循环 `app_poll()` + 健康检查喂狗 |
-| `src/bsp/` | `bsp_clock`（HSE×9=72 MHz、SysTick 1 ms）、`bsp_gpio`、`bsp_uart`、`bsp_i2s`（SPI2 模拟 I2S + 槽中断）、`bsp_ws2812`（SPI1 + DMA 发送） |
-| `src/drivers/` | `inmp441`（滑窗、抽取、就绪帧）、`ws2812`（像素缓存、配色、Gamma、查表编码） |
-| `src/middleware/` | `fft_q15`（定点 FFT + 频段聚合 + 汉宁窗表）、`key`（按键四手势）、`param`（双备份参数页）、`wdt`（看门狗）、`log`（分级日志） |
-| `src/app/` | `app_main`（状态机、渲染调度、手势动作、自检/故障）、`app_spectrum`（频谱1/2/3）、`app_light`（常亮/流动）、`spectrum_tone_table.inc`（亮度档明暗映射表） |
+| [`include/board_config.h`](include/board_config.h) | 唯一硬件 / 业务配置入口：版本号、引脚、采样与 FFT 参数、WS2812 参数、时序阈值、Flash 参数页地址 |
+| [`src/main.c`](src/main.c) | 入口：时钟 → GPIO → UART → IWDG → `app_init()`，主循环 `app_poll()` + 健康检查喂狗 |
+| [`src/bsp/`](src/bsp/) | `bsp_clock`（HSE×9=72 MHz、SysTick 1 ms）、`bsp_gpio`、`bsp_uart`、`bsp_i2s`（SPI2 模拟 I2S + 槽中断）、`bsp_ws2812`（SPI1 + DMA 发送） |
+| [`src/drivers/`](src/drivers/) | `inmp441`（滑窗、抽取、就绪帧）、`ws2812`（像素缓存、配色、Gamma、查表编码） |
+| [`src/middleware/`](src/middleware/) | `fft_q15`（定点 FFT + 频段聚合 + 汉宁窗表）、`key`（按键四手势）、`param`（双备份参数页）、`wdt`（看门狗）、`log`（分级日志） |
+| [`src/app/`](src/app/) | `app_main`（状态机、渲染调度、手势动作、自检/故障）、`app_spectrum`（频谱1/2/3）、`app_light`（常亮/流动）、[`spectrum_tone_table.inc`](src/app/spectrum_tone_table.inc)（亮度档明暗映射表） |
 
 ### 3.2 数据链路
 
@@ -203,14 +203,14 @@ flowchart LR
 
 **关键实现：**
 
-- **采样与滑窗**（`bsp_i2s.c` / `inmp441.c`）：DMA 环形缓冲 512 样本（约 29 ms）；`inmp441_poll()` 2:1 平均抽取到 8,789 Hz，写入 256 点环形滑窗；每推进 `CFG_FFT_HOP=44` 个新样本输出一帧（帧率 8,789/44 ≈ 199.75 Hz，与 200 Hz 显示刷新同频）。
-- **FFT**（`fft_q15.c`）：Q15 基 2、汉宁窗、块浮点防溢出；int32 蝶形工作区 + 级内惰性移位 + 无饱和分支；函数放 `.ramfunc`（SRAM）执行，`-O2` + 函数级 `#pragma GCC optimize("O3")`，单次约 2 ms。频段边界 `s_band_edge={2,4,7,15,30,62,126}`（约 69 Hz ~ 4.29 kHz），粉噪补偿 `s_band_pink={100,100,105,115,130,155}%`。
-- **频谱 1 / 3 共用频段电平链**（`app_spectrum.c: band_levels_update`）：3 帧中值去尖峰 → 减各频段底噪基线 `s_noise_floor[6]={2800,1500,1500,850,350,100}` → 逐段增益 `s_band_gain[6]={100,100,120,150,200,300}` → 对数映射（sig 800~20000 → 0..255，对比度拉伸 80~220）→ **按 dt 积分的非对称包络**（起 35 ms / 落 180 ms，与帧率无关）。
+- **采样与滑窗**（[`bsp_i2s.c`](src/bsp/bsp_i2s.c) / [`inmp441.c`](src/drivers/inmp441.c)）：DMA 环形缓冲 512 样本（约 29 ms）；`inmp441_poll()` 2:1 平均抽取到 8,789 Hz，写入 256 点环形滑窗；每推进 `CFG_FFT_HOP=44` 个新样本输出一帧（帧率 8,789/44 ≈ 199.75 Hz，与 200 Hz 显示刷新同频）。
+- **FFT**（[`fft_q15.c`](src/middleware/fft_q15.c)）：Q15 基 2、汉宁窗、块浮点防溢出；int32 蝶形工作区 + 级内惰性移位 + 无饱和分支；函数放 `.ramfunc`（SRAM）执行，`-O2` + 函数级 `#pragma GCC optimize("O3")`，单次约 2 ms。频段边界 `s_band_edge={2,4,7,15,30,62,126}`（约 69 Hz ~ 4.29 kHz），粉噪补偿 `s_band_pink={100,100,105,115,130,155}%`（见 [`fft_tables.inc`](src/middleware/fft_tables.inc)）。
+- **频谱 1 / 3 共用频段电平链**（[`app_spectrum.c`](src/app/app_spectrum.c) 的 `band_levels_update`）：3 帧中值去尖峰 → 减各频段底噪基线 `s_noise_floor[6]={2800,1500,1500,850,350,100}` → 逐段增益 `s_band_gain[6]={100,100,120,150,200,300}` → 对数映射（sig 800~20000 → 0..255，对比度拉伸 80~220）→ **按 dt 积分的非对称包络**（起 35 ms / 落 180 ms，与帧率无关）。
 - **频谱 1 瀑布**：`s_hist[14][6]` 每 55 ms 整体上移一行并写入新电平；列 = 频段（低→高），行 0 最新，顶部按 0.69 衰减。
 - **频谱 2 单柱**：人声频段 bin 4..100（约 137 Hz ~ 3.43 kHz，粉噪 115%）→ 3 帧中值 → 减底噪 1100 → 对数映射（sig 80~20000）→ 噪声门双阈值迟滞（floor±180，保持 200 ms）→ 对比度 45~210 → 包络（起 10 ms / 落 130 ms）→ Q8 亚级柱高 + 底 0.66× 顶 1.0× 渐变；峰值环按 g = 8 圈/s² 自由落体，顶到柱顶后保持 250 ms 再下落。
 - **频谱 3 重力球**：6 列各一球，目标高度 = 频段电平；下落按 g = 80 圈/s²、触底恢复系数 0.45、速度 < 0.23 圈/s 即停；余晖按 dt 指数衰减（τ = 101 ms）；球在空中保持高亮、贴地后随电平变暗直至熄灭。
 - **亮度档补偿与 Gamma**：`s_tone_tab[5][256]` 按 20/40/60/80/100 % 亮度档做明暗对比补偿，再经 `ws2812_gamma_encode()` 反查 gamma 表编码，使视觉亮度近似线性于等级。
-- **渲染与刷新调度**（`app_main.c`）：音频链路只产生内容（`s_render_dirty`）；`render_frame()` 在各模式中统一消费脏标记并触发一次 `ws2812_refresh()`；`ws2812_is_busy()` 时直接返回不丢帧。频谱模式没有内容帧时不刷屏，断流 200 ms 时按 200 Hz 喂全 0 让柱高 / 峰值 / 球自然回落。
+- **渲染与刷新调度**（[`app_main.c`](src/app/app_main.c)）：音频链路只产生内容（`s_render_dirty`）；`render_frame()` 在各模式中统一消费脏标记并触发一次 `ws2812_refresh()`；`ws2812_is_busy()` 时直接返回不丢帧。频谱模式没有内容帧时不刷屏，断流 200 ms 时按 200 Hz 喂全 0 让柱高 / 峰值 / 球自然回落。
 
 ### 3.3 状态机与可靠性
 
@@ -239,18 +239,18 @@ stateDiagram-v2
 
 | 位置 | 参数 | 默认 | 作用 |
 |---|---|---|---|
-| `board_config.h` | `WS2812_COUNT` / `WS2812_PER_TURN` | 84 / 6 | 灯珠总数与每圈颗数（须整除；`CFG_FFT_BANDS` 必须等于每圈颗数，编译期 `#error` 校验） |
-| `board_config.h` | `CFG_FFT_N` / `CFG_FFT_HOP` | 256 / 44 | FFT 点数与滑窗步进（帧率 = 8789 / hop） |
-| `board_config.h` | `CFG_MIC_RING_SIZE` | 512 | 采样环形缓冲（2 的幂） |
-| `board_config.h` | `WS2812_REFRESH_MS` | 5 | 显示刷新周期（200 Hz） |
-| `board_config.h` | `PIN_*` | 见 2.2 | 改接线只改这里 |
-| `app_spectrum.c` | `s_noise_floor[6]` / `s_band_gain[6]` | 见 3.2 | 各频段底噪门限 / 增益均衡（按实测环境标定） |
-| `app_spectrum.c` | `WATERFALL_STEP_MS` | 55 | 瀑布滚动间隔 |
-| `app_spectrum.c` | `BAND_ATTACK_TAU_MS` / `BAND_RELEASE_TAU_MS` | 35 / 180 | 频段包络时间常数（ms，按 dt 与帧率无关） |
-| `app_spectrum.c` | `BAR_ATTACK_TAU_MS` / `BAR_RELEASE_TAU_MS` / `BAR_PEAK_HOLD_MS` | 10 / 130 / 250 | 单柱包络与峰值保持 |
-| `app_spectrum.c` | `GRAV_G_Q8` / `GRAV_BOUNCE_NUM` / `GRAV_TRAIL_TAU_MS` | 20480 / 116 / 101 | 重力球加速度 / 弹性 / 余晖 |
-| `fft_tables.inc` | `s_band_edge[7]` / `s_band_pink[6]` | 见 3.2 | 频段边界与粉噪补偿 |
-| `board_config.h` | `CFG_AUDIO_TEST_SIGNAL` | 关闭 | 打开后用内部合成三音测试信号（约 225 / 900 / 2700 Hz 三角波，轮换门控）绕过麦克风验证显示链路 |
+| [`board_config.h`](include/board_config.h) | `WS2812_COUNT` / `WS2812_PER_TURN` | 84 / 6 | 灯珠总数与每圈颗数（须整除；`CFG_FFT_BANDS` 必须等于每圈颗数，编译期 `#error` 校验） |
+| [`board_config.h`](include/board_config.h) | `CFG_FFT_N` / `CFG_FFT_HOP` | 256 / 44 | FFT 点数与滑窗步进（帧率 = 8789 / hop） |
+| [`board_config.h`](include/board_config.h) | `CFG_MIC_RING_SIZE` | 512 | 采样环形缓冲（2 的幂） |
+| [`board_config.h`](include/board_config.h) | `WS2812_REFRESH_MS` | 5 | 显示刷新周期（200 Hz） |
+| [`board_config.h`](include/board_config.h) | `PIN_*` | 见 [2.2](#22-接线表) | 改接线只改这里 |
+| [`app_spectrum.c`](src/app/app_spectrum.c) | `s_noise_floor[6]` / `s_band_gain[6]` | 见 [3.2](#32-数据链路) | 各频段底噪门限 / 增益均衡（按实测环境标定） |
+| [`app_spectrum.c`](src/app/app_spectrum.c) | `WATERFALL_STEP_MS` | 55 | 瀑布滚动间隔 |
+| [`app_spectrum.c`](src/app/app_spectrum.c) | `BAND_ATTACK_TAU_MS` / `BAND_RELEASE_TAU_MS` | 35 / 180 | 频段包络时间常数（ms，按 dt 与帧率无关） |
+| [`app_spectrum.c`](src/app/app_spectrum.c) | `BAR_ATTACK_TAU_MS` / `BAR_RELEASE_TAU_MS` / `BAR_PEAK_HOLD_MS` | 10 / 130 / 250 | 单柱包络与峰值保持 |
+| [`app_spectrum.c`](src/app/app_spectrum.c) | `GRAV_G_Q8` / `GRAV_BOUNCE_NUM` / `GRAV_TRAIL_TAU_MS` | 20480 / 116 / 101 | 重力球加速度 / 弹性 / 余晖 |
+| [`fft_tables.inc`](src/middleware/fft_tables.inc) | `s_band_edge[7]` / `s_band_pink[6]` | 见 [3.2](#32-数据链路) | 频段边界与粉噪补偿 |
+| [`board_config.h`](include/board_config.h) | `CFG_AUDIO_TEST_SIGNAL` | 关闭 | 打开后用内部合成三音测试信号（约 225 / 900 / 2700 Hz 三角波，轮换门控）绕过麦克风验证显示链路 |
 
 ### 3.5 性能优化要点（v4.18.0 起）
 
@@ -263,14 +263,14 @@ stateDiagram-v2
 
 ### 4.1 步骤
 
-1. **备料**：按 2.1 BOM 采购；灯带按 84 颗剪好，绕柱时保证序号沿螺旋自下而上递增、每圈 6 颗。3D 打印件：`docs/3d/base_wiring_mount.3mf`（接线底座）与 2.4 节链接的 MakerWorld「沙丘」灯罩。
-2. **接线**：按 2.2 表接线。重点检查：INMP441 的 **L/R 必须接 GND 或 VDD**（悬空无输出），VDD 只接 3.3 V；WS2812 数据经 2N7002 电平转换到 PA7；灯带 5 V 独立供电并与 MCU 共地；按键接 PB0–GND（电容触摸模块或普通轻触按键均可）。
-3. **准备环境**：VS Code + PlatformIO IDE 插件（推荐扩展见 `.vscode/extensions.json`），或命令行 `pip install platformio`。已验证组合：PlatformIO 6.1.18、平台 `ststm32` 20.1.0、`arm-none-eabi-gcc` 7.2.1。
+1. **备料**：按 [2.1](#21-物料清单bom) 的 BOM 采购；灯带按 84 颗剪好，绕柱时保证序号沿螺旋自下而上递增、每圈 6 颗。3D 打印件：[`docs/3d/base_wiring_mount.3mf`](docs/3d/base_wiring_mount.3mf)（接线底座）与 [2.4 节](#24-结构件与-3d-打印)链接的 MakerWorld「沙丘」灯罩。
+2. **接线**：按 [2.2 接线表](#22-接线表) 接线。重点检查：INMP441 的 **L/R 必须接 GND 或 VDD**（悬空无输出），VDD 只接 3.3 V；WS2812 数据经 2N7002 电平转换到 PA7；灯带 5 V 独立供电并与 MCU 共地；按键接 PB0–GND（电容触摸模块或普通轻触按键均可）。
+3. **准备环境**：VS Code + PlatformIO IDE 插件（推荐扩展见 [`.vscode/extensions.json`](.vscode/extensions.json)），或命令行 `pip install platformio`。已验证组合：PlatformIO 6.1.18、平台 `ststm32` 20.1.0、`arm-none-eabi-gcc` 7.2.1。
 4. **编译**：
    ```bash
    pio run
    ```
-   产物：`.pio/build/bluepill_f103c8/firmware.bin`（也可直接用 `releases/v4.22.0/` 下的固件，写入地址 `0x08000000`）。
+   产物：`.pio/build/bluepill_f103c8/firmware.bin`（也可直接用 [`releases/v4.22.0/`](releases/v4.22.0/) 下的固件或 [Release 附件](https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0) 里的 `.bin`，写入地址 `0x08000000`）。
 5. **烧录**：ST-Link 接 SWDIO(PA13) / SWCLK(PA14) / GND / 3.3 V：
    ```bash
    pio run -t upload
@@ -281,17 +281,17 @@ stateDiagram-v2
    [I][APP] boot fw=4.22.0 hw=C8-I2S2-TOUCH-SPI wdt_cause=0 reset_cnt=0
    ```
 7. **手势核对**：上电等约 0.6 s（触摸模块需自校准；用普通轻触按键无此等待，固件仍按 600 ms 屏蔽上电抖动），单击 / 双击 / 长按 / 超长按，PC13 应分别闪 1 / 2 / 3 / 4 次；切到频谱模式日志应出现 `self test PASS, mic frames=…`，随后灯柱随声音律动。
-8. **按环境微调**（可选）：若安静时灯不灭或小声不亮，调整 `app_spectrum.c` 的 `s_noise_floor[6]`；若灯珠数量或每圈颗数不同，改 `board_config.h` 的 `WS2812_COUNT` / `WS2812_PER_TURN`（须保持 `CFG_FFT_BANDS == WS2812_PER_TURN`）。
+8. **按环境微调**（可选）：若安静时灯不灭或小声不亮，调整 [`app_spectrum.c`](src/app/app_spectrum.c) 的 `s_noise_floor[6]`；若灯珠数量或每圈颗数不同，改 [`board_config.h`](include/board_config.h) 的 `WS2812_COUNT` / `WS2812_PER_TURN`（须保持 `CFG_FFT_BANDS == WS2812_PER_TURN`）。
 
 ### 4.2 上板需确认的配置项
 
-全部在 `include/board_config.h`：
+全部在 [`include/board_config.h`](include/board_config.h)：
 
 1. `WS2812_COUNT` / `WS2812_PER_TURN`：默认 84 颗 / 每圈 6 颗；`WS2812_COUNT % WS2812_PER_TURN` 必须为 0。
 2. `PIN_*` 引脚宏：实际接线不同时只改这里，业务层无裸端口号。
 3. `CFG_KEY_TOUCH_ACTIVE_HIGH`：默认 0（低电平有效），电容触摸模块与普通轻触按键都适用；若所用触摸模块为高有效输出改为 1。
 4. `CFG_IWDG_RELOAD`：默认 2 s（LSI 典型 40 kHz，偏差大时调整）。
-5. `CFG_AUDIO_TEST_SIGNAL`：无麦克风时打开，用内部三音信号验证显示链路（见 3.4）。
+5. `CFG_AUDIO_TEST_SIGNAL`：无麦克风时打开，用内部三音信号验证显示链路（见 [3.4](#34-可调参数一览)）。
 
 ### 4.3 常见问题
 
@@ -306,7 +306,7 @@ stateDiagram-v2
 | `Error: open failed` / `OpenOCD init failed`（烧录报错） | 多为 ST-Link 驱动或占用问题：关闭 CubeProgrammer/Keil 等占用程序；设备管理器中将 ST-Link 更新为 WinUSB 驱动（或用 Zadig 替换）；检查 SWD 接线与目标板 3.3 V 供电；无 NRST 时可按住 RESET 点上传再松开 |
 | 串口无日志 | 仅接 PA9→USB-TTL 的 RX 与 GND；波特率 115200、8N1、无流控；不要接 RS232 电平 |
 
-> **无麦克风联调**：在 `board_config.h` 打开 `#define CFG_AUDIO_TEST_SIGNAL` 后，`inmp441_poll()` 改用内部合成的三音测试信号（约 225 / 900 / 2700 Hz 三角波，轮换门控），可绕过 INMP441 单独验证 FFT → 频段 → 灯柱渲染链路；默认关闭。
+> **无麦克风联调**：在 [`board_config.h`](include/board_config.h) 打开 `#define CFG_AUDIO_TEST_SIGNAL` 后，`inmp441_poll()` 改用内部合成的三音测试信号（约 225 / 900 / 2700 Hz 三角波，轮换门控），可绕过 INMP441 单独验证 FFT → 频段 → 灯柱渲染链路；默认关闭。
 
 ## 5. 目录结构
 
@@ -334,10 +334,12 @@ MusicSpectrumLight/
 └── .vscode/extensions.json          # 推荐扩展（PlatformIO IDE）
 ```
 
+> 目录总览：仓库首页可直接浏览 [`src/`](src/) · [`include/`](include/) · [`ld/`](ld/) · [`docs/`](docs/) · [`releases/v4.22.0/`](releases/v4.22.0/)。
+
 ## 6. 验证情况
 
 - **编译**：PlatformIO 6.1.18 + ststm32 20.1.0 + arm-none-eabi-gcc 7.2.1，0 error / 0 warning；固件 `4.22.0` / `C8-I2S2-TOUCH-SPI`。
-- **资源**：Flash 16,964 B（25.9 %）/ RAM 9,016 B（44.0 %），`.ramfunc` 688 B；重编产物与 `releases/v4.22.0` 的 SHA256 一致。
+- **资源**：Flash 16,964 B（25.9 %）/ RAM 9,016 B（44.0 %），`.ramfunc` 688 B；重编产物与 [`releases/v4.22.0/SHA256SUMS.txt`](releases/v4.22.0/SHA256SUMS.txt) 一致。
 - **上板验证**（v4.22.0 及此前版本）：
   - WS2812 整条 84 颗单色无杂色，帧首码元补偿后低亮度无首颗闪烁；
   - SPI2 模拟 I2S 采样链路闭环：槽计数约 35.16 k/s（Fs 17.58 kHz），滑窗 FFT 帧率实测约 200 FPS，`overrun=0`；
@@ -347,18 +349,18 @@ MusicSpectrumLight/
 ## 7. 版本与发布
 
 - **当前版本**：`v4.22.0`（终版，五态模式）。
-- **发布归档**：`releases/v4.22.0/`
-  - `music-spectrum-light_v4.22.0_c8t6.bin`（17,932 B，SHA256 `3caa7109…5aa7cbe00`）
-  - `music-spectrum-light_v4.22.0_c8t6.elf`、`source_v4.22.0.zip`、`SHA256SUMS.txt`、`RELEASE_NOTES.md`
+- **发布归档**：[`releases/v4.22.0/`](releases/v4.22.0/)
+  - [`music-spectrum-light_v4.22.0_c8t6.bin`](releases/v4.22.0/music-spectrum-light_v4.22.0_c8t6.bin)（17,932 B，SHA256 `3caa7109…5aa7cbe00`）
+  - [`music-spectrum-light_v4.22.0_c8t6.elf`](releases/v4.22.0/music-spectrum-light_v4.22.0_c8t6.elf)、[`source_v4.22.0.zip`](releases/v4.22.0/source_v4.22.0.zip)、[`SHA256SUMS.txt`](releases/v4.22.0/SHA256SUMS.txt)、[`GITHUB_RELEASE.md`](releases/v4.22.0/GITHUB_RELEASE.md)
 - **源码仓库**：<https://github.com/misterjcs/MusicSpectrumLight>
-- **GitHub Release**：<https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>（附件：bin / elf / source zip / SHA256SUMS；发布说明见 `releases/v4.22.0/RELEASE_NOTES.md`）。
+- **GitHub Release**：<https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>（附件：bin / elf / source zip / SHA256SUMS / RELEASE_NOTES；发布说明见 [`releases/v4.22.0/RELEASE_NOTES.md`](releases/v4.22.0/RELEASE_NOTES.md)）。
 - **完整版本记录**：见 [CHANGELOG.md](CHANGELOG.md)。
-- **设计参考**：频谱频段聚合 / 粉噪补偿 / 噪声门 / 快起慢落 / 2D GEQ 渲染思路参考了开源项目 WLED 的 audioreactive 与 2DGEQ 实现，本工程为独立 C 语言实现（无浮点、全部定点）。
+- **设计参考**：频谱频段聚合 / 粉噪补偿 / 噪声门 / 快起慢落 / 2D GEQ 渲染思路参考了开源项目 [WLED](https://github.com/wled/WLED) 的 audioreactive 与 2DGEQ 实现，本工程为独立 C 语言实现（无浮点、全部定点）。
 
 ## 8. 许可
 
-本项目固件源码、文档与作者自绘的 `docs/3d/base_wiring_mount.3mf` 采用 **MIT License**，详见 [LICENSE](LICENSE)（Copyright (c) 2026 misterjcs）。
+本项目固件源码、文档与作者自绘的 [`docs/3d/base_wiring_mount.3mf`](docs/3d/base_wiring_mount.3mf) 采用 **MIT License**，详见 [LICENSE](LICENSE)（Copyright (c) 2026 misterjcs）。
 
 3D 打印灯罩来自 MakerWorld 第三方模型「沙丘」台灯套装版（作者 JustPrintIt），不随本仓库分发，其使用与再分发遵循原模型页面标注的许可。
 
-文档说明：`README.md`、`CHANGELOG.md` 与 `RELEASE_NOTES.md` 等说明材料由 **AI 助手（WorkBuddy）** 根据项目源码、调试记录与作者说明整理生成，并经作者审核；文中硬件连接、时序参数与实测数据均来自作者实板验证。
+文档说明：[`README.md`](README.md)、[`CHANGELOG.md`](CHANGELOG.md) 与 [`RELEASE_NOTES.md`](releases/v4.22.0/RELEASE_NOTES.md) 等说明材料由 **AI 助手（WorkBuddy）** 根据项目源码、调试记录与作者说明整理生成，并经作者审核；文中硬件连接、时序参数与实测数据均来自作者实板验证。
