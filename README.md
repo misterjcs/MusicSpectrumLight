@@ -19,6 +19,12 @@
 - 左：套上 3D 打印「沙丘」灯罩后的点亮效果（彩色渐变 + 柔光波浪纹）；右：84 颗 WS2812 沿柱面螺旋缠绕（每圈 6 颗 × 14 圈）立在底座上，未装灯罩时可直接看到灯珠排列与色温 / 配色变化。
 - 结构件来源与打印文件见 2.4。
 
+**演示视频**：安装完成后实测，**多巴胺配色 · 频谱1（瀑布）**，时长 18 s，720 × 1280，H.264 + AAC，约 1.1 MB。
+
+[<img src="docs/images/03_demo_video_poster.jpg" width="300" alt="演示视频封面：安装完成后，多巴胺配色，频谱1 瀑布">](docs/video/demo_dopamine_spectrum1.mp4)
+
+点击封面播放（或在仓库中打开 `docs/video/demo_dopamine_spectrum1.mp4`，GitHub 网页内可直接播放）。
+
 ## 1. 项目概述
 
 ### 1.1 功能与模式
@@ -315,7 +321,8 @@ MusicSpectrumLight/
 ├── ld/
 │   └── STM32F103C8TX_FLASH.ld       # 62 KB 程序区 + 末尾 2 KB 参数双备份区
 ├── docs/
-│   ├── images/                      # 实物照片（点灯效果 / 裸灯柱与底座）
+│   ├── images/                      # 实物照片（点灯效果 / 裸灯柱与底座 / 演示视频封面）
+│   ├── video/demo_dopamine_spectrum1.mp4  # 实测演示视频（多巴胺配色 · 频谱1 瀑布）
 │   └── 3d/base_wiring_mount.3mf     # 接线底座 3D 打印件（作者自绘，随 MIT 授权）
 ├── src/
 │   ├── main.c                       # 入口：时钟/GPIO/UART/IWDG 初始化 + 主循环喂狗

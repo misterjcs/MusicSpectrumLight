@@ -33,6 +33,7 @@
 - 灯罩：MakerWorld「沙丘」台灯套装版（作者 JustPrintIt）<https://makerworld.com.cn/zh/models/1099397-sha-qiu-tai-deng-tao-zhuang-ban>，第三方模型，遵循原页面许可
 - 接线底座：`docs/3d/base_wiring_mount.3mf`（作者自绘，约 Ø70 mm × 高 18 mm）
 - 实物照片：`docs/images/01_dune_lamp_lit.jpg`、`docs/images/02_led_column_bare.jpg`
+- 演示视频：`docs/video/demo_dopamine_spectrum1.mp4`（18 s，多巴胺配色 · 频谱1 瀑布）、封面 `docs/images/03_demo_video_poster.jpg`
 
 ## 版本记录（v4.17.0 以来）
 

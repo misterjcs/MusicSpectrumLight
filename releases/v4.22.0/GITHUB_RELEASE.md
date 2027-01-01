@@ -59,6 +59,7 @@
 **实物与结构件**
 
 - 实物照片（点灯效果、裸灯柱与底座）：仓库 `docs/images/`
+- 演示视频（安装完成后，多巴胺配色 · 频谱1 瀑布，18 s / 720×1280 / 1.1 MB）：仓库 `docs/video/demo_dopamine_spectrum1.mp4`，README 顶部有可点击封面
 - 外壳 / 灯罩：3D 打印模型「沙丘」台灯套装版（MakerWorld，作者 JustPrintIt）—— <https://makerworld.com.cn/zh/models/1099397-sha-qiu-tai-deng-tao-zhuang-ban>（文件与许可以原页面为准，本仓库不分发）
 - 接线底座打印件：`docs/3d/base_wiring_mount.3mf`（作者自绘，约 Ø70 mm × 18 mm，MIT）
 
@@ -77,5 +78,5 @@
 - [x] 实物照片 2 张已放入 `docs/images/` 并在 README 顶部展示
 - [x] 接线底座 3mf 已放入 `docs/3d/base_wiring_mount.3mf`
 - [x] 外壳来源（MakerWorld「沙丘」台灯套装版）已在 README 2.4 与本节注明链接与许可边界
-- [ ] 演示视频或动图（可选，待作者提供）
+- [x] 演示视频已放入 `docs/video/demo_dopamine_spectrum1.mp4` 并生成封面 `docs/images/03_demo_video_poster.jpg`
 - [ ] 仓库名与 GitHub ID 最终确认后推送
