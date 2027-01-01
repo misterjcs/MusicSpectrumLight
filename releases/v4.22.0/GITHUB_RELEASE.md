@@ -56,6 +56,12 @@
 - 麦克风：INMP441 接 PB12(WS) / PB13(SCK) / PB15(SD)，**L/R 必须接 GND 或 VDD**
 - 按键：PB0–GND，电容触摸模块或轻触按键均可；灯带 5 V 独立供电、与 MCU 共地（实物未接储能电容，可选加 470~1000 µF 改善全亮闪烁）
 
+**实物与结构件**
+
+- 实物照片（点灯效果、裸灯柱与底座）：仓库 `docs/images/`
+- 外壳 / 灯罩：3D 打印模型「沙丘」台灯套装版（MakerWorld，作者 JustPrintIt）—— <https://makerworld.com.cn/zh/models/1099397-sha-qiu-tai-deng-tao-zhuang-ban>（文件与许可以原页面为准，本仓库不分发）
+- 接线底座打印件：`docs/3d/base_wiring_mount.3mf`（作者自绘，约 Ø70 mm × 18 mm，MIT）
+
 **文档**
 
 - 完整介绍（项目概述 / 硬件 / 软件 / 复刻说明）：仓库 `README.md`
@@ -68,6 +74,8 @@
 - [x] README 已注明按键二选一（TTP223 或轻触按键）、实物未接储能电容
 - [x] README 已注明文档由 AI 整理生成
 - [x] Release 正文与附件清单已备好（本文件）
-- [ ] 补充实物照片 / 接线图（待作者提供）
-- [ ] 补充演示视频或动图（待作者提供）
+- [x] 实物照片 2 张已放入 `docs/images/` 并在 README 顶部展示
+- [x] 接线底座 3mf 已放入 `docs/3d/base_wiring_mount.3mf`
+- [x] 外壳来源（MakerWorld「沙丘」台灯套装版）已在 README 2.4 与本节注明链接与许可边界
+- [ ] 演示视频或动图（可选，待作者提供）
 - [ ] 仓库名与 GitHub ID 最终确认后推送

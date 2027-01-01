@@ -10,6 +10,15 @@
 
 > **文档说明**：本 README、CHANGELOG 与发布说明由 AI 助手（WorkBuddy）依据源码与开发记录整理生成、经作者审核；硬件方案、固件实现与实测数据均来自作者。
 
+## 实物效果
+
+| 套上灯罩点亮 | 裸灯柱与底座（未装外壳） |
+|---|---|
+| <img src="docs/images/01_dune_lamp_lit.jpg" width="330" alt="实物照片：套上沙丘灯罩点亮"> | <img src="docs/images/02_led_column_bare.jpg" width="330" alt="实物照片：84 颗 WS2812 螺旋灯柱与底座"> |
+
+- 左：套上 3D 打印「沙丘」灯罩后的点亮效果（彩色渐变 + 柔光波浪纹）；右：84 颗 WS2812 沿柱面螺旋缠绕（每圈 6 颗 × 14 圈）立在底座上，未装灯罩时可直接看到灯珠排列与色温 / 配色变化。
+- 结构件来源与打印文件见 2.4。
+
 ## 1. 项目概述
 
 ### 1.1 功能与模式
@@ -63,6 +72,7 @@
 | 2N7002 N 沟道 MOSFET + 2.2 kΩ / 10 kΩ / 330 Ω 电阻 | 各 1 | WS2812 数据电平转换，见 2.3 |
 | ST-Link V2（SWD） | 1 | 烧录与调试 |
 | USB-TTL 3.3 V 串口模块 | 可选 | 查看 PA9 日志（115200-8N1） |
+| 3D 打印结构件：灯罩 + 接线底座 | 各 1 | 灯罩按 2.4 的 MakerWorld 模型打印；接线底座见 `docs/3d/base_wiring_mount.3mf` |
 | 5 V 电源 | 1 | 灯带独立供电、与 MCU 共地；电源容量按灯珠手册与全亮电流留余量。**本方案实物未接储能电容**（直接供电，见 2.3；如全亮瞬间有闪烁可自行在灯带近端并 470~1000 µF 电解电容，属可选改进） |
 
 ### 2.2 接线表
@@ -114,6 +124,17 @@
 **供电**：WS2812 5 V 独立供电、与 MCU 共地；实测 84 颗全亮时板载 3.3 V 会被拉低，因此灯带电源需单独走线。**本方案实物未接储能电容**，5 V 电源直接给灯带供电（作者实板即如此工作）；若在 100 % 亮度全白或低频重音处出现闪烁、灯色偏暗，可在灯带 5 V 与 GND 之间近端并 470~1000 µF 电解电容、加粗供电走线（可选改进，非必需）。INMP441 由 3.3 V 供电，SCK / WS / SD 三线与 MCU 需实测导通，SD 建议直接从焊盘飞线。
 
 **Flash 参数区**：占用最后两页 `0x0800FC00` / `0x0800FE00`（各 1 KB）；链接脚本 `ld/STM32F103C8TX_FLASH.ld` 将程序区限制为 62 KB。
+
+### 2.4 结构件与 3D 打印
+
+| 部件 | 文件 / 来源 | 说明 |
+|---|---|---|
+| 灯罩（外壳） | MakerWorld **「沙丘」台灯套装版**（作者 JustPrintIt，2025-04-03 发布）：<https://makerworld.com.cn/zh/models/1099397-sha-qiu-tai-deng-tao-zhuang-ban> | 原模型为配合 Bambu Lamp Kit 001 设计；本项目用其打印灯罩套在 84 颗灯柱外，波浪纹让光带出柔和的沙丘纹理（见上方实物效果图）。**模型文件与许可协议以 MakerWorld 页面为准，本仓库不再分发其文件**，打印请前往原页面下载 |
+| 接线底座 | `docs/3d/base_wiring_mount.3mf`（作者自绘，3MF，标题「频谱灯」） | 外形约 Ø70 mm × 高 18 mm（Z 0 ~ 18 mm，含 0.5 mm 打印底边），装在灯柱底部用于支撑灯柱、收纳麦克风 / 电源与灯带接线；PLA 常规 0.2 mm 层高打印即可 |
+
+装配顺序：底座接好麦克风与灯带线 → 84 颗灯柱固定在底座上 → 盖上「沙丘」灯罩 → 上电（灯带 5 V 与 MCU 共地）。
+
+> 许可提醒：本仓库根 `LICENSE`（MIT）适用于本项目固件源码、文档与作者自绘的接线底座；「沙丘」灯罩为第三方模型，遵循其 MakerWorld 页面标注的许可，不在 MIT 授权范围内。
 
 ## 3. 软件方面
 
@@ -236,7 +257,7 @@ stateDiagram-v2
 
 ### 4.1 步骤
 
-1. **备料**：按 2.1 BOM 采购；灯带按 84 颗剪好，绕柱时保证序号沿螺旋自下而上递增、每圈 6 颗。
+1. **备料**：按 2.1 BOM 采购；灯带按 84 颗剪好，绕柱时保证序号沿螺旋自下而上递增、每圈 6 颗。3D 打印件：`docs/3d/base_wiring_mount.3mf`（接线底座）与 2.4 节链接的 MakerWorld「沙丘」灯罩。
 2. **接线**：按 2.2 表接线。重点检查：INMP441 的 **L/R 必须接 GND 或 VDD**（悬空无输出），VDD 只接 3.3 V；WS2812 数据经 2N7002 电平转换到 PA7；灯带 5 V 独立供电并与 MCU 共地；按键接 PB0–GND（电容触摸模块或普通轻触按键均可）。
 3. **准备环境**：VS Code + PlatformIO IDE 插件（推荐扩展见 `.vscode/extensions.json`），或命令行 `pip install platformio`。已验证组合：PlatformIO 6.1.18、平台 `ststm32` 20.1.0、`arm-none-eabi-gcc` 7.2.1。
 4. **编译**：
@@ -293,6 +314,9 @@ MusicSpectrumLight/
 │   └── board_config.h               # 唯一硬件/业务配置入口（引脚、参数、阈值、版本）
 ├── ld/
 │   └── STM32F103C8TX_FLASH.ld       # 62 KB 程序区 + 末尾 2 KB 参数双备份区
+├── docs/
+│   ├── images/                      # 实物照片（点灯效果 / 裸灯柱与底座）
+│   └── 3d/base_wiring_mount.3mf     # 接线底座 3D 打印件（作者自绘，随 MIT 授权）
 ├── src/
 │   ├── main.c                       # 入口：时钟/GPIO/UART/IWDG 初始化 + 主循环喂狗
 │   ├── bsp/                         # bsp_clock / gpio / uart / i2s / ws2812
@@ -326,6 +350,8 @@ MusicSpectrumLight/
 
 ## 8. 许可
 
-本项目采用 **MIT License**，详见 [LICENSE](LICENSE)（Copyright (c) 2026 ChenGu）。
+本项目固件源码、文档与作者自绘的 `docs/3d/base_wiring_mount.3mf` 采用 **MIT License**，详见 [LICENSE](LICENSE)（Copyright (c) 2026 ChenGu）。
+
+3D 打印灯罩来自 MakerWorld 第三方模型「沙丘」台灯套装版（作者 JustPrintIt），不随本仓库分发，其使用与再分发遵循原模型页面标注的许可。
 
 文档说明：`README.md`、`CHANGELOG.md` 与 `RELEASE_NOTES.md` 等说明材料由 **AI 助手（WorkBuddy）** 根据项目源码、调试记录与作者说明整理生成，并经作者审核；文中硬件连接、时序参数与实测数据均来自作者实板验证。
