@@ -1,12 +1,14 @@
 # 音乐频谱灯 · STM32F103C8T6
 
-一根 **84 颗 WS2812 螺旋灯柱** + **INMP441 数字麦克风** 构成的桌面音乐频谱灯：实时采集音频做 256 点 FFT，驱动灯柱以瀑布、单柱、重力球三种频谱灯效随音乐律动，另带常亮、流动两种氛围模式；单颗电容触摸按键完成全部操作，参数掉电保存。
+一根 **84 颗 WS2812 螺旋灯柱** + **INMP441 数字麦克风** 构成的桌面音乐频谱灯：实时采集音频做 256 点 FFT，驱动灯柱以瀑布、单柱、重力球三种频谱灯效随音乐律动，另带常亮、流动两种氛围模式；单颗按键完成全部操作，参数掉电保存。
 
 - MCU：STM32F103C8T6（72 MHz，64 KB Flash / 20 KB SRAM，LQFP48）
 - 显示：WS2812 × 84（每圈 6 颗 × 14 圈，螺旋缠绕，GRB）
 - 采集：INMP441 全向数字麦克风（I2S，3.3 V）
-- 交互：TTP223 单通道电容触摸（单 / 双 / 长 / 超长按）
+- 交互：单颗按键，**电容触摸模块（TTP223）或普通轻触按键均可**（单 / 双 / 长 / 超长按）
 - 固件：裸机 C99（CMSIS，无 RTOS），PlatformIO 构建，**v4.22.0 终版**
+
+> **文档说明**：本 README、CHANGELOG 与发布说明由 AI 助手（WorkBuddy）依据源码与开发记录整理生成、经作者审核；硬件方案、固件实现与实测数据均来自作者。
 
 ## 1. 项目概述
 
@@ -24,16 +26,17 @@
 
 6 种配色（单击循环）：暖白 3000K → 中性白 4500K → 冷白 6500K → 彩虹 → 马卡龙（6 色）→ 多巴胺（5 色）。白色配色下频谱用色温显示，彩色配色按列（频段）或高度取色。
 
-### 1.2 按键操作（单触摸按键，PB0）
+### 1.2 按键操作（单颗按键，PB0）
 
 | 手势 | 判定 | 功能 |
 |---|---|---|
 | 单击 | 按下 < 0.9 s，松开后等 0.35 s 双击窗口超时确认 | 配色循环 |
-| 双击 | 两次触摸间隔 < 0.35 s | 模式五态循环 |
+| 双击 | 两次按下间隔 < 0.35 s | 模式五态循环 |
 | 长按 | 按住 0.9 ~ 3.5 s 后松开生效 | 亮度 5 档循环：20 / 40 / 60 / 80 / 100 % |
 | 超长按 | 按住 ≥ 3.5 s 即时生效 | 灯带总开关（熄灯 / 点亮） |
 
 - 每次手势只触发一个事件，互不串扰；熄灯状态下任意手势先点亮。
+- 按键为低电平有效（PB0 内部上拉）：接 TTP223 电容触摸模块输出，或直接接一颗轻触按键到 GND，两者通用、无需改固件。
 - 板载 PC13 指示灯做事件应答（单击 1 闪 / 双击 2 闪 / 长按 3 闪 / 超长按 4 闪，各 100 ms），无串口也能核对按键识别。
 - 配色、模式、亮度、熄灯状态写入 Flash 双备份区，掉电保持。
 
@@ -56,11 +59,11 @@
 | STM32F103C8T6 最小系统板（BluePill 等，含 8 MHz 晶振与 3.3 V LDO） | 1 | SWD 下载，PA9 引出串口日志 |
 | INMP441 数字麦克风模块 | 1 | 3.3 V 供电，I2S 输出（L/R 选声道） |
 | WS2812 5 V 灯珠 / 灯带 | 84 | 每圈 6 颗 × 14 圈，螺旋绕在圆柱外壁 |
-| TTP223 单通道电容触摸模块 | 1 | 点动输出、低电平有效（未触摸为高） |
+| 按键（二选一）：TTP223 单通道电容触摸模块 **或** 普通轻触按键 | 1 | 均接 PB0–GND、低电平有效；触摸模块为点动输出（未触摸为高），轻触按键直接短接到 GND（内部上拉） |
 | 2N7002 N 沟道 MOSFET + 2.2 kΩ / 10 kΩ / 330 Ω 电阻 | 各 1 | WS2812 数据电平转换，见 2.3 |
 | ST-Link V2（SWD） | 1 | 烧录与调试 |
 | USB-TTL 3.3 V 串口模块 | 可选 | 查看 PA9 日志（115200-8N1） |
-| 5 V 电源 + 储能电容 | 1 | 灯带独立供电、与 MCU 共地；电源容量按灯珠手册与全亮电流留余量，灯带近端并大容量电解电容 |
+| 5 V 电源 | 1 | 灯带独立供电、与 MCU 共地；电源容量按灯珠手册与全亮电流留余量。**本方案实物未接储能电容**（直接供电，见 2.3；如全亮瞬间有闪烁可自行在灯带近端并 470~1000 µF 电解电容，属可选改进） |
 
 ### 2.2 接线表
 
@@ -73,7 +76,7 @@
 | INMP441_VDD | 3.3 V | — | 勿接 5 V |
 | WS2812_DIN | PA7 | SPI1_MOSI | 经 2N7002 同相电平转换后到 DIN，见 2.3 |
 | WS2812_5V | 外部 5 V | — | 勿从 MCU 取电，与 MCU 共地 |
-| TCH | PB0 | GPIO 输入（内部上拉） | 触摸 = 低电平；PB1 悬空未用 |
+| TCH / KEY | PB0 | GPIO 输入（内部上拉） | 接触摸模块输出或轻触按键一端（另一端 GND），按下 = 低电平；PB1 悬空未用 |
 | DBG_TX | PA9 | USART1_TX | 115200 日志（可选） |
 | LED_STATUS | PC13 | GPIO 开漏输出 | 板载 LED，低有效 |
 | SWDIO / SWCLK | PA13 / PA14 | SWD | 烧录调试（固件用 JTAG-DP Disabled + SW-DP Enabled，SWD 始终可用） |
@@ -108,7 +111,7 @@
 | Ch4 | SPI2_RX → 麦克风 32 bit 槽 | Very High |
 | Ch5 | SPI2_TX → 麦克风哑元时钟 | Very High |
 
-**供电**：WS2812 5 V 独立供电、与 MCU 共地；实测 84 颗全亮时板载 3.3 V 会被拉低，灯带电源需单独走线并加储能电容。INMP441 由 3.3 V 供电，SCK / WS / SD 三线与 MCU 需实测导通，SD 建议直接从焊盘飞线。
+**供电**：WS2812 5 V 独立供电、与 MCU 共地；实测 84 颗全亮时板载 3.3 V 会被拉低，因此灯带电源需单独走线。**本方案实物未接储能电容**，5 V 电源直接给灯带供电（作者实板即如此工作）；若在 100 % 亮度全白或低频重音处出现闪烁、灯色偏暗，可在灯带 5 V 与 GND 之间近端并 470~1000 µF 电解电容、加粗供电走线（可选改进，非必需）。INMP441 由 3.3 V 供电，SCK / WS / SD 三线与 MCU 需实测导通，SD 建议直接从焊盘飞线。
 
 **Flash 参数区**：占用最后两页 `0x0800FC00` / `0x0800FE00`（各 1 KB）；链接脚本 `ld/STM32F103C8TX_FLASH.ld` 将程序区限制为 62 KB。
 
@@ -120,7 +123,7 @@
 flowchart TB
     subgraph HW["硬件"]
         MIC["INMP441 数字麦克风"]
-        KEY["TTP223 触摸按键"]
+        KEY["按键（触摸模块 / 轻触）"]
         LED["WS2812 螺旋灯柱 84 颗"]
     end
     subgraph BSP["bsp 板级层"]
@@ -154,7 +157,7 @@ flowchart TB
 | `src/main.c` | 入口：时钟 → GPIO → UART → IWDG → `app_init()`，主循环 `app_poll()` + 健康检查喂狗 |
 | `src/bsp/` | `bsp_clock`（HSE×9=72 MHz、SysTick 1 ms）、`bsp_gpio`、`bsp_uart`、`bsp_i2s`（SPI2 模拟 I2S + 槽中断）、`bsp_ws2812`（SPI1 + DMA 发送） |
 | `src/drivers/` | `inmp441`（滑窗、抽取、就绪帧）、`ws2812`（像素缓存、配色、Gamma、查表编码） |
-| `src/middleware/` | `fft_q15`（定点 FFT + 频段聚合 + 汉宁窗表）、`key`（触摸四手势）、`param`（双备份参数页）、`wdt`（看门狗）、`log`（分级日志） |
+| `src/middleware/` | `fft_q15`（定点 FFT + 频段聚合 + 汉宁窗表）、`key`（按键四手势）、`param`（双备份参数页）、`wdt`（看门狗）、`log`（分级日志） |
 | `src/app/` | `app_main`（状态机、渲染调度、手势动作、自检/故障）、`app_spectrum`（频谱1/2/3）、`app_light`（常亮/流动）、`spectrum_tone_table.inc`（亮度档明暗映射表） |
 
 ### 3.2 数据链路
@@ -234,7 +237,7 @@ stateDiagram-v2
 ### 4.1 步骤
 
 1. **备料**：按 2.1 BOM 采购；灯带按 84 颗剪好，绕柱时保证序号沿螺旋自下而上递增、每圈 6 颗。
-2. **接线**：按 2.2 表接线。重点检查：INMP441 的 **L/R 必须接 GND 或 VDD**（悬空无输出），VDD 只接 3.3 V；WS2812 数据经 2N7002 电平转换到 PA7；灯带 5 V 独立供电并与 MCU 共地。
+2. **接线**：按 2.2 表接线。重点检查：INMP441 的 **L/R 必须接 GND 或 VDD**（悬空无输出），VDD 只接 3.3 V；WS2812 数据经 2N7002 电平转换到 PA7；灯带 5 V 独立供电并与 MCU 共地；按键接 PB0–GND（电容触摸模块或普通轻触按键均可）。
 3. **准备环境**：VS Code + PlatformIO IDE 插件（推荐扩展见 `.vscode/extensions.json`），或命令行 `pip install platformio`。已验证组合：PlatformIO 6.1.18、平台 `ststm32` 20.1.0、`arm-none-eabi-gcc` 7.2.1。
 4. **编译**：
    ```bash
@@ -250,7 +253,7 @@ stateDiagram-v2
    ```text
    [I][APP] boot fw=4.22.0 hw=C8-I2S2-TOUCH-SPI wdt_cause=0 reset_cnt=0
    ```
-7. **手势核对**：上电等约 0.6 s（触摸模块自校准），单击 / 双击 / 长按 / 超长按，PC13 应分别闪 1 / 2 / 3 / 4 次；切到频谱模式日志应出现 `self test PASS, mic frames=…`，随后灯柱随声音律动。
+7. **手势核对**：上电等约 0.6 s（触摸模块需自校准；用普通轻触按键无此等待，固件仍按 600 ms 屏蔽上电抖动），单击 / 双击 / 长按 / 超长按，PC13 应分别闪 1 / 2 / 3 / 4 次；切到频谱模式日志应出现 `self test PASS, mic frames=…`，随后灯柱随声音律动。
 8. **按环境微调**（可选）：若安静时灯不灭或小声不亮，调整 `app_spectrum.c` 的 `s_noise_floor[6]`；若灯珠数量或每圈颗数不同，改 `board_config.h` 的 `WS2812_COUNT` / `WS2812_PER_TURN`（须保持 `CFG_FFT_BANDS == WS2812_PER_TURN`）。
 
 ### 4.2 上板需确认的配置项
@@ -259,7 +262,7 @@ stateDiagram-v2
 
 1. `WS2812_COUNT` / `WS2812_PER_TURN`：默认 84 颗 / 每圈 6 颗；`WS2812_COUNT % WS2812_PER_TURN` 必须为 0。
 2. `PIN_*` 引脚宏：实际接线不同时只改这里，业务层无裸端口号。
-3. `CFG_KEY_TOUCH_ACTIVE_HIGH`：当前硬件触摸为低电平（0）；模块若为高有效输出改为 1。
+3. `CFG_KEY_TOUCH_ACTIVE_HIGH`：默认 0（低电平有效），电容触摸模块与普通轻触按键都适用；若所用触摸模块为高有效输出改为 1。
 4. `CFG_IWDG_RELOAD`：默认 2 s（LSI 典型 40 kHz，偏差大时调整）。
 5. `CFG_AUDIO_TEST_SIGNAL`：无麦克风时打开，用内部三音信号验证显示链路（见 3.4）。
 
@@ -271,7 +274,7 @@ stateDiagram-v2
 | 频谱不随声音变化但日志自检 PASS | 检查麦克风声道（固件自动跟踪）、遮挡麦克风拾音孔；必要时打开 `CFG_AUDIO_TEST_SIGNAL` 区分采集与渲染问题 |
 | 安静时灯柱仍亮 / 小声不亮 | 调 `s_noise_floor[6]`（底噪门限）或 `s_band_gain[6]` |
 | 首颗灯珠偶发闪亮 / 低亮度发白 | 确认 `WS2812_REFRESH_MS=5`、PA7 电平转换电阻 330 Ω 正常；固件已对帧首码元做补偿 |
-| 灯带全亮时 MCU 复位 / 颜色偏暗 | 灯带 5 V 供电不足或被 3.3 V 共用拉低；灯带独立供电、加粗走线并就近并大容量电解电容 |
+| 灯带全亮时 MCU 复位 / 颜色偏暗 | 灯带 5 V 供电不足或被 3.3 V 共用拉低；灯带独立供电、加粗走线。本方案未接储能电容，若全亮瞬间仍偶发闪烁，可在灯带近端并 470~1000 µF 电解电容（可选） |
 | 看门狗/安全模式 | 连续 3 次 IWDG 复位会限亮 40 %；上电重刷或断电清 `.noinit` 计数 |
 | `Error: open failed` / `OpenOCD init failed`（烧录报错） | 多为 ST-Link 驱动或占用问题：关闭 CubeProgrammer/Keil 等占用程序；设备管理器中将 ST-Link 更新为 WinUSB 驱动（或用 Zadig 替换）；检查 SWD 接线与目标板 3.3 V 供电；无 NRST 时可按住 RESET 点上传再松开 |
 | 串口无日志 | 仅接 PA9→USB-TTL 的 RX 与 GND；波特率 115200、8N1、无流控；不要接 RS232 电平 |
@@ -284,6 +287,7 @@ stateDiagram-v2
 MusicSpectrumLight/
 ├── README.md                        # 本文档
 ├── CHANGELOG.md                     # v4.1.0 ~ v4.22.0 完整开发与调参记录
+├── LICENSE                          # MIT License（Copyright (c) 2026 ChenGu）
 ├── platformio.ini                   # PlatformIO 工程配置（bluepill_f103c8，ST-Link）
 ├── include/
 │   └── board_config.h               # 唯一硬件/业务配置入口（引脚、参数、阈值、版本）
@@ -315,9 +319,13 @@ MusicSpectrumLight/
 - **发布归档**：`releases/v4.22.0/`
   - `music-spectrum-light_v4.22.0_c8t6.bin`（17,932 B，SHA256 `3caa7109…5aa7cbe00`）
   - `music-spectrum-light_v4.22.0_c8t6.elf`、`source_v4.22.0.zip`、`SHA256SUMS.txt`、`RELEASE_NOTES.md`
+- **源码仓库**：GitHub 仓库 `MusicSpectrumLight`（发布后在此补充实际地址）
+- **GitHub Release**：发布说明与附件清单见 `releases/v4.22.0/GITHUB_RELEASE.md`（发布时以 tag `v4.22.0` 创建，附件为 bin / elf / source zip / SHA256SUMS）。
 - **完整版本记录**：见 [CHANGELOG.md](CHANGELOG.md)。
 - **设计参考**：频谱频段聚合 / 粉噪补偿 / 噪声门 / 快起慢落 / 2D GEQ 渲染思路参考了开源项目 WLED 的 audioreactive 与 2DGEQ 实现，本工程为独立 C 语言实现（无浮点、全部定点）。
 
 ## 8. 许可
 
-MIT License（发布前请确认许可证类型与版权署名，确认后补充 `LICENSE` 文件）。
+本项目采用 **MIT License**，详见 [LICENSE](LICENSE)（Copyright (c) 2026 ChenGu）。
+
+文档说明：`README.md`、`CHANGELOG.md` 与 `RELEASE_NOTES.md` 等说明材料由 **AI 助手（WorkBuddy）** 根据项目源码、调试记录与作者说明整理生成，并经作者审核；文中硬件连接、时序参数与实测数据均来自作者实板验证。
