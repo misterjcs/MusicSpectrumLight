@@ -104,6 +104,6 @@
 - [x] `RELEASE_NOTES.md`、`GITHUB_RELEASE.md`（本文件）已写
 - [x] README（版本号、指标、目录树、发布归档、历史归档、GitHub Release 链接）与 CHANGELOG（顶部、版本索引、v4.24.1 小节）已同步
 - [x] 源码包与工作区 46 个文件逐字节一致（SHA-256 对比），zip 完整性校验通过
-- [ ] 本地 git 提交（v4.24.1）
+- [x] 本地 git 提交（v4.24.1，`7f2effa`）
 - [ ] push main + 推送 tag `v4.24.1` + 创建 GitHub Release 并上传 5 个附件
 - [ ] 发布后回填：本文件状态改「已发布」、README/CHANGELOG 顶部链接改到 v4.24.1 发布页
