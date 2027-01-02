@@ -1,4 +1,4 @@
-/* app_spectrum.c — 频谱1(瀑布图) / 频谱2(单柱) / 频谱3(重力球)
+/* app_spectrum.c — 频谱1(瀑布) / 频谱2(6 根分频段柱) / 频谱3(重力球) / 响度(时域 RMS 单柱)
  * 频谱1: 6 频段 × 16 行时间滚动瀑布图 (v4.12.0, v4.23.0 扩展到 16 行)
  *
  * 物理拓扑: 细高圆柱外壁螺旋缠绕 16 圈、每圈 6 颗 (96 颗)。
@@ -49,15 +49,15 @@ static const uint16_t s_noise_floor[BANDS] = {
  *   [峰值/6, 峰值] -> 0..240 —— 经典频谱观感: 只有接近"最近最响"的声音
  *   点亮, 中等偏暗, 弱信号熄灭, 安静时不放大底噪。 */
 #define ADP_RELEASE_TAU_MS 3000U    /* 峰值慢速回落(音乐间隙量程缓慢收窄) */
-/* 量程双速释放(v4.24.0, 三个频谱模式 + 响度模式共用): 量程峰值原按 3s 慢释放,
- * 音量骤降后要 10 秒左右才收拢到位, 期间信号落在窗口下段 —— 响度模式实测 24 帧里
- * 9 帧落回基础亮灯, 频谱2 六根柱(各自独立量程)与频谱1/3(共享峰值)同理。
- * 双速: 信号 < 峰值 x0.25 时改用 800ms 快速释放, 1~2 秒内重新收拢。
- * 判据取 0.25 是因为它落在所有模式的相对门限之下(响度/频谱2 为峰值/4, 频谱1/3 为
- * 峰值/3), 此时映射输出本来就是 0 —— 画面上已经在底部, 快放不改变可见表现;
- * 其余情况仍是 3s 慢释放, 中低音量/大音量的既有表现不变。 */
-#define BAR_FAST_REL_RATIO_Q8  64U   /* sig < 峰值 x0.25 时启用快速释放 */
-#define BAR_FAST_RELEASE_TAU_MS 800U /* 快速释放时间常数(ms) */
+/* 量程释放(v4.24.0 曾引入"双速释放", v4.24.1 按实灯反馈撤回): 双速指
+ * 信号 < 峰值 x0.25 时把 3s 慢释放改成 800ms 快释放, 目的是让音量骤降后 1~2 秒收拢。
+ * 实灯反馈频谱1/3 明显变抖: 它们是 6 频段**共享**一个峰值, fmax 只要在 峰值x0.25
+ * 附近来回波动(音乐起伏的常态), 释放速度就在 3s/800ms 之间反复切换 -> 峰值忽快忽慢
+ * -> 映射窗口 [峰值/3, 峰值] 整体抖 -> 6 列亮度同时闪。响度/频谱2 是**独立**量程
+ * (每根柱自己的峰值), 不存在这种耦合, 因此双速对它们无副作用。
+ * 结论: 频谱1/3 恒用 3s 慢释放(下面的 rel_tau_ms 不再分支); 双速宏只留给 bar_ch_update。 */
+#define BAR_FAST_REL_RATIO_Q8  64U   /* sig < 峰值 x0.25 时启用快速释放(仅响度/频谱2) */
+#define BAR_FAST_RELEASE_TAU_MS 800U /* 快速释放时间常数(ms, 仅响度/频谱2) */
 #define ADP_PEAK_MIN       2500U    /* 量程下限: 安静时不放大底噪 */
 #define ADP_PEAK_MAX       60000U   /* 量程上限: 65535 满幅内留余量 */
 #define ADP_HEADROOM       240U     /* 峰值映射目标(0..255), 留突发余量 */
@@ -104,6 +104,12 @@ static uint32_t s_peak_scale;            /* 共享自适应量程峰值(全频�
 static uint8_t  s_hist[ROWS][BANDS];     /* 瀑布历史: [行][列], 行0=最新 */
 static uint32_t s_last_step_ms;          /* 上次滚动时刻 */
 static uint32_t s_level_last_ms;         /* band_levels_update 上次调用时刻(按 dt 积分) */
+static bool     s_level_primed;          /* band_levels_update 是否已跑过首帧 */
+/* 频谱1 渲染缓存: 瀑布每 WATERFALL_STEP_MS 才产生新行, 中间帧画面与上一帧完全相同,
+ * 记录上次渲染的亮度档/配色即可判断"画面是否真的变了"(见 app_spectrum_update) */
+static bool     s_draw_valid;            /* 是否已渲染过至少一帧 */
+static uint8_t  s_draw_di;               /* 上次渲染用的亮度档 */
+static ws2812_palette_t s_draw_palette;  /* 上次渲染用的配色 */
 
 /* Q8 定点 log2: 用于把电平/峰值换到对数刻度。
  * x==0 必须先挡掉: 下面的归一化循环 `while (x < 256) x <<= 1` 对 0 恒真,
@@ -195,6 +201,10 @@ void app_spectrum_init(void)
     memset(s_hist, 0, sizeof(s_hist));
     s_last_step_ms = 0U;
     s_level_last_ms = 0U;
+    s_level_primed = false;
+    s_draw_valid = false;
+    s_draw_di = 0U;
+    s_draw_palette = PALETTE_RAINBOW;
 }
 
 /* 亮度档位下标(0..4 对应 20/40/60/80/100%): 每档用不同色调曲线补偿,
@@ -221,22 +231,27 @@ static uint8_t tone_index(uint8_t brightness_pct)
 static void band_levels_update(const uint16_t *bands, uint16_t band_count,
                                uint32_t now_ms)
 {
-    int32_t dt = (int32_t)(now_ms - s_level_last_ms);
-    s_level_last_ms = now_ms;
-    if (dt <= 0) {
+    /* 首帧(刚启动/刚切模式)按 1ms 计: last_ms 初值 0 会让 dt 虚高到钳位上限 100ms,
+     * 使包络首帧就跳 74% 目标值(频谱1/3 切换瞬间整体亮一帧) */
+    int32_t dt;
+    if (!s_level_primed) {
+        s_level_primed = true;
         dt = 1;
-    } else if (dt > 100) {
-        dt = 100;
+    } else {
+        dt = (int32_t)(now_ms - s_level_last_ms);
+        if (dt <= 0) {
+            dt = 1;
+        } else if (dt > 100) {
+            dt = 100;
+        }
     }
+    s_level_last_ms = now_ms;
 
     /* 第一遍: 逐频段中值滤波/减底噪/增益, 得到 sig_scaled[] */
     uint32_t sig_scaled[BANDS];
     for (uint8_t b = 0U; b < BANDS; b++) {
-        uint32_t raw = ((bands != NULL) && (b < band_count)) ? bands[b] : 0U;
-        if (raw > 65535U) {
-            raw = 65535U;
-        }
-        uint16_t med = median3(s_prev2[b], s_prev1[b], (uint16_t)raw);
+        uint16_t raw = ((bands != NULL) && (b < band_count)) ? bands[b] : 0U;
+        uint16_t med = median3(s_prev2[b], s_prev1[b], raw);
         s_prev2[b] = s_prev1[b];
         s_prev1[b] = (uint16_t)raw;
 
@@ -248,23 +263,16 @@ static void band_levels_update(const uint16_t *bands, uint16_t band_count,
     /* 共享量程峰值: 取全频段最大值做真峰值保持(瞬时上跳/慢速回落)。
      * 共享而不是逐频段独立, 保留低频亮/高频暗的自然频谱倾斜,
      * 避免"每列都映射到自己量程顶部"导致的整柱均匀常亮。
-     * 双速释放(见 BAR_FAST_REL_* 注释): 全频段最大值都远低于峰值(已落在 1/3 门限
-     * 以下的背景区, 所有频段映射输出本来就是 0)时改用 800ms 快速释放。 */
+     * v4.24.1: 释放恒用 3s —— 双速释放会让共享峰值在 3s/800ms 间反复切换,
+     * 实灯表现为频谱1/3 整体抖动(见 BAR_FAST_REL_* 注释)。 */
     uint32_t fmax = sig_scaled[0];
     for (uint8_t b = 1U; b < BANDS; b++) {
         if (sig_scaled[b] > fmax) {
             fmax = sig_scaled[b];
         }
     }
-    uint32_t rel_tau_ms = ADP_RELEASE_TAU_MS;
-    {
-        uint32_t r_pre = (s_peak_scale > 0U) ? ((fmax * 256U) / s_peak_scale) : 0U;
-        if (r_pre < BAR_FAST_REL_RATIO_Q8) {
-            rel_tau_ms = BAR_FAST_RELEASE_TAU_MS;
-        }
-    }
     s_peak_scale = adp_peak_track(s_peak_scale, fmax, dt, ADP_PEAK_MIN,
-                                  rel_tau_ms);
+                                  ADP_RELEASE_TAU_MS);
     uint32_t hi_q8 = log2_q8(s_peak_scale);
     /* 相对峰值门限: 低于最近峰值 1/3 的声音视为背景, 映射输出 0 */
     uint32_t lo_q8 = log2_q8(s_peak_scale / ADP_REL_FLOOR);
@@ -287,7 +295,32 @@ static void band_levels_update(const uint16_t *bands, uint16_t band_count,
     }
 }
 
-void app_spectrum_update(const uint16_t *bands, uint16_t band_count,
+/* 绘制一个像素: 亮度档 tone 曲线 -> gamma 反查 -> 乘列色 -> 写入像素缓存
+ * (频谱1/频谱2/频谱3/响度四条渲染路径共用, 避免同一段 tone+gamma+乘色写三遍) */
+static void paint_pixel(uint16_t idx, uint8_t lvl, uint8_t di,
+                        uint8_t cr, uint8_t cg, uint8_t cb)
+{
+    if (lvl == 0U) {
+        return;
+    }
+    lvl = s_tone_tab[di][lvl];   /* 该亮度档的明暗对比曲线 */
+    if (lvl == 0U) {
+        return;
+    }
+    uint8_t k = ws2812_gamma_encode(lvl);
+    ws2812_set_pixel(idx,
+                     (uint8_t)(((uint16_t)cr * k) / 255U),
+                     (uint8_t)(((uint16_t)cg * k) / 255U),
+                     (uint8_t)(((uint16_t)cb * k) / 255U));
+}
+
+/* 返回值: 本次是否产生了新的显示内容(true = 已重绘并需要刷新灯带)。
+ * 频谱1 的瀑布每 WATERFALL_STEP_MS(55ms) 才上移一行, 200Hz 内容帧里约 10/11 帧
+ * 画面与上一帧完全相同 —— 旧实现每帧都重绘并重启一次整帧 DMA(发送约 2.7ms / 5ms,
+ * 占空比过半), 既白耗 CPU, 又让 ws2812_is_busy() 频繁挡住 render_frame。
+ * 节流后只有"新行 / 配色变化 / 亮度档变化 / 切换后首帧"才重绘刷新(约 18Hz),
+ * 内容帧(200Hz)仍照常驱动 band_levels_update, 包络/峰值积分与帧率无关不受影响。 */
+bool app_spectrum_update(const uint16_t *bands, uint16_t band_count,
                          ws2812_palette_t palette, uint32_t now_ms,
                          uint8_t brightness_pct)
 {
@@ -298,7 +331,9 @@ void app_spectrum_update(const uint16_t *bands, uint16_t band_count,
 
     /* 2) 到时间步: 历史整体上移一行, 新电平写入 ring0
      *    用累加保持固定节拍(不随调用抖动), 落后超过 2 步时直接对齐, 避免连补多行 */
+    bool stepped = false;
     if ((now_ms - s_last_step_ms) >= WATERFALL_STEP_MS) {
+        stepped = true;
         s_last_step_ms += WATERFALL_STEP_MS;
         if ((now_ms - s_last_step_ms) >= (WATERFALL_STEP_MS * 2U)) {
             s_last_step_ms = now_ms;
@@ -312,6 +347,14 @@ void app_spectrum_update(const uint16_t *bands, uint16_t band_count,
             s_hist[0][b] = s_level[b];
         }
     }
+
+    /* 画面内容未变(未到步进、配色/亮度档也没变): 跳过重绘与刷新, 等下一个步进 */
+    if (!stepped && s_draw_valid && (di == s_draw_di) && (palette == s_draw_palette)) {
+        return false;
+    }
+    s_draw_valid = true;
+    s_draw_di = di;
+    s_draw_palette = palette;
 
     /* 3) 渲染 6x16 瀑布: 列=频段(颜色), 行=时间(从底到顶变旧) */
     ws2812_clear();
@@ -344,18 +387,11 @@ void app_spectrum_update(const uint16_t *bands, uint16_t band_count,
                     continue;
                 }
             }
-            lvl = s_tone_tab[di][lvl];   /* 该亮度档的明暗对比曲线 */
-            if (lvl == 0U) {
-                continue;
-            }
-            uint8_t k = ws2812_gamma_encode(lvl);
-            uint8_t out_r = (uint8_t)(((uint16_t)cr * k) / 255U);
-            uint8_t out_g = (uint8_t)(((uint16_t)cg * k) / 255U);
-            uint8_t out_b = (uint8_t)(((uint16_t)cb * k) / 255U);
-            uint16_t idx = (uint16_t)((uint16_t)r * WS2812_PER_TURN + b);
-            ws2812_set_pixel(idx, out_r, out_g, out_b);
+            paint_pixel((uint16_t)((uint16_t)r * WS2812_PER_TURN + b),
+                        lvl, di, cr, cg, cb);
         }
     }
+    return true;
 }
 
 /* ===================== 柱体通道: 一根柱的完整算法(通用) =====================
@@ -407,7 +443,12 @@ void app_spectrum_update(const uint16_t *bands, uint16_t band_count,
  * 在 0/1 间频繁切换, 柱体随音节断续落零(响度模式实测 level 在 0 <-> 118 之间跳);
  * 600ms 让音节间隙保持开门、柱体连续跟随, 人声停止后仍在 600ms 内落回底圈微亮。 */
 #define BAR_GATE_HOLD_MS    600U     /* 噪声门关闭延时: 短暂低于下限仍保持开门 */
-#define BAR_GATE_OPEN_MS    15U      /* 噪声门开门持续: 需连续超阈值 15ms 才开(滤掉环境瞬态) */
+#define BAR_GATE_OPEN_MS    15U      /* 噪声门开门持续(频谱2): 需连续超阈值 15ms 才开 */
+/* 响度模式开门持续(v4.24.1): 15ms -> 50ms -> 70ms。走路声是短促冲击(实测单次脚步
+ * 连续超阈最长 105ms, 中位 25ms), 15ms 几乎形同虚设; 配合 LOUD_GATE_ABS_OPEN_MIN=5500
+ * 后 70ms 可把 41s 走路数据的开门次数压到 0(见该宏注释的仿真表)。音乐是持续信号,
+ * 代价只是起音多约 55ms(包络上升 80ms 本就主导观感)。 */
+#define LOUD_GATE_OPEN_MS   70U      /* 噪声门开门持续(响度): 连续超阈值 70ms 才开 */
 /* 峰值环(v4.23.7 恢复, 实灯 A/B 对比观感): 柱顶顶起, 保持后按重力自由落体 */
 #define BAR_GRAVITY_Q8    2304L      /* 重力: 顶落到底(16 圈)约 1.9s, Q8 圈/s^2 */
 #define BAR_PEAK_HOLD_MS  250U       /* 顶到柱顶后保持 250ms 再开始下落 */
@@ -445,7 +486,15 @@ void app_spectrum_update(const uint16_t *bands, uint16_t band_count,
 #define LOUD_FLOOR_STEADY_WINS  40U      /* 连续平稳子窗数(40 x 250ms = 10s) */
 /* 噪声门限 = 底噪 x 系数(oxideav adaptive_noise_gate margin / WLED squelch 口径):
  * 实测本房间环境 2s 窗内最小值 2000~3400、峰值 3600~5000, 底噪估计约 3300,
- * 取 x2.0 开门(约 6600)可留出约 30% 余量, 安静时柱体不被噪声点亮 */
+ * 取 x2.0 开门(约 6360~6680)可留出约 30% 余量, 安静时柱体不被噪声点亮。
+ * v4.24.1 实灯反馈(走路声点亮 + 抬门限后小声音乐起柱变弱):
+ *   1) 走路声(短促低频冲击)曾顶开原门限让柱体跟着脚步跳。尝试把幅度门限抬到
+ *      x2.3 / 关门 x1.40, 结果**小声音乐起柱明显变弱** —— 实测小声音乐峰值只有
+ *      6748~8518, 门限 6688 已贴近其下沿, 幅度方向没有余量了(v4.24.0 已踩过一次
+ *      "门限把音乐自己锁死", 当时靠开门系数 130->110 才救回来)。
+ *   2) 结论: 幅度门限**退回 x2.0 / x1.25**(小声音乐表现与 v4.24.0 一致),
+ *      脚步声改由 LOUD_GATE_ABS_OPEN_MIN=5500(挡住底噪塌陷)+ LOUD_GATE_OPEN_MS=70ms
+ *      共同抑制 —— 真正的根因是底噪估计塌陷, 见 LOUD_GATE_ABS_OPEN_MIN 注释。 */
 #define LOUD_GATE_OPEN_PCT      200U     /* 开门门限 = 底噪 x2.0 (约 +6dB) */
 #define LOUD_GATE_CLOSE_PCT     125U     /* 关门门限 = 底噪 x1.25 */
 /* 噪声峰值包络(v4.24.0 实测补强): 最小统计法估出的是噪声"最安静瞬间"(实测底噪
@@ -484,9 +533,20 @@ void app_spectrum_update(const uint16_t *bands, uint16_t band_count,
  * 他们的结论是"静音判断要有绝对阈值, 自适应底噪只给检测器内部用"。
  * 这里给门限加一道绝对下限: 正常工作时自适应门限实测 5600~6800(开) / 3926~6087(关),
  * 这两个下限不参与也不改变现有行为, 只在估计值塌陷时接管。设 0 可关闭该保护。
- * 数值依据: 安静环境噪声峰值实测 4570, 开门下限取 4000 留一点余量。 */
-#define LOUD_GATE_ABS_OPEN_MIN   4000U   /* 开门门限绝对下限(0 = 关闭该保护) */
-#define LOUD_GATE_ABS_CLOSE_MIN  2500U   /* 关门门限绝对下限(0 = 关闭该保护) */
+ * v4.24.1 实测修正(走路声点亮的真正根因): 原下限 4000 **根本没起作用** ——
+ * 逐帧实测(200Hz 全速采集 41s 走路数据)发现最小统计法把"脚步之间的安静瞬间"
+ * 当成底噪: 子窗最小值低至 602~1148, 底噪估计从安静时的 2854 塌到 2058,
+ * 自适应开门门限随之从 5708 塌到 4238, 而 4000 的下限设在 4238 之下, 形同虚设;
+ * 脚步峰值 4000~8157 直接顶开门(41s 内开门 6 次 / 门开 1272 帧)。
+ * 下限提到 5500, 正好卡在两个门限之间:
+ *   安静时自适应门限 5708 > 5500 -> 下限不接管, 安静/小声音乐行为完全不变;
+ *   走路时塌陷门限 4238 < 5500 -> 下限接管, 挡住脚步。
+ * 离线仿真(同一份 41s 数据, 含 3 帧中值滤波 + 600ms 关门延时):
+ *   原方案(abs=4000, open=50ms) 开门 6 次 / 1272 帧;
+ *   abs=5500 + open=70ms        开门 0 次 / 0 帧。
+ * 注: 只拉长开门时间(110ms)也能压到 0 次, 但会牺牲音乐起音 60ms, 不取。 */
+#define LOUD_GATE_ABS_OPEN_MIN   5500U   /* 开门门限绝对下限(0 = 关闭该保护) */
+#define LOUD_GATE_ABS_CLOSE_MIN  3500U   /* 关门门限绝对下限(0 = 关闭该保护) */
 /* 响度模式关门延时(v4.24.0 实测): 小声人声下音节间隙只有 100~300ms, 原 200ms
  * 关门延时会让噪声门在 0/1 间频繁切换, 柱体随音节断续落零(实测 level 在
  * 0 <-> 118 之间跳)。加长到 600ms: 音节间隙保持开门, 柱体连续跟随;
@@ -783,14 +843,21 @@ static void bar_ch_update(bar_ch_t *ch, uint16_t raw, uint32_t floor_fixed,
                           uint32_t rel_floor, uint32_t min_span_q8,
                           uint32_t tau_up_ms, uint32_t tau_dn_ms)
 {
-    /* 帧间隔(ms): 所有时间常数按 dt 积分, 帧率波动时速度不变 */
-    int32_t dt = (int32_t)(now_ms - ch->last_ms);
-    ch->last_ms = now_ms;
-    if (dt <= 0) {
+    /* 帧间隔(ms): 所有时间常数按 dt 积分, 帧率波动时速度不变。
+     * 首帧(last_ms 初值 0)按 1ms 计: 否则 dt 虚高到钳位上限 100ms, 会让噪声门
+     * 在一个音频帧内就走完开门持续(绕过 LOUD_GATE_OPEN_MS=70 的滤波)并让包络跳 55% */
+    int32_t dt;
+    if (!ch->primed) {
         dt = 1;
-    } else if (dt > 100) {
-        dt = 100;
+    } else {
+        dt = (int32_t)(now_ms - ch->last_ms);
+        if (dt <= 0) {
+            dt = 1;
+        } else if (dt > 100) {
+            dt = 100;
+        }
     }
+    ch->last_ms = now_ms;
 
     /* 1) 3 帧中值滤波去尖峰。复位后首帧用本帧值填满历史, 否则头两帧 med=0
      *    会被底噪跟踪器当成"窗内最小值"把底噪拉塌(v4.24.0 实测踩过这个坑) */
@@ -839,12 +906,14 @@ static void bar_ch_update(bar_ch_t *ch, uint16_t raw, uint32_t floor_fixed,
     }
 
     /* 2) 噪声门(双阈值 + 开门持续 + 关门延时): 防止底噪附近闪烁
-     *    开: med > open_th 持续 BAR_GATE_OPEN_MS; 关: med < close_th 持续 hold_ms */
+     *    开: med > open_th 持续 open_ms; 关: med < close_th 持续 hold_ms
+     *    open_ms 响度 70ms / 频谱2 15ms(见 LOUD_GATE_OPEN_MS 注释) */
     uint32_t hold_ms = (trk != NULL) ? LOUD_GATE_HOLD_MS : BAR_GATE_HOLD_MS;
+    uint32_t open_ms = (trk != NULL) ? LOUD_GATE_OPEN_MS : BAR_GATE_OPEN_MS;
     if (!ch->gate_open) {
         if ((uint32_t)med > open_th) {
             ch->gate_open_ms += (uint32_t)dt;
-            if (ch->gate_open_ms >= BAR_GATE_OPEN_MS) {
+            if (ch->gate_open_ms >= open_ms) {
                 ch->gate_open = true;
                 ch->gate_open_ms = 0U;
                 ch->gate_hold_ms = 0U;
@@ -976,24 +1045,6 @@ static void bar_ch_update(bar_ch_t *ch, uint16_t raw, uint32_t floor_fixed,
     }
 }
 
-/* 渲染一根柱的像素: r 圈号, lvl 亮度档(调用方已算好), 含色调曲线+伽马 */
-static void bar_paint_pixel(uint8_t r, uint8_t pos, uint8_t lvl, uint8_t di,
-                            uint8_t cr, uint8_t cg, uint8_t cb)
-{
-    if (lvl == 0U) {
-        return;
-    }
-    lvl = s_tone_tab[di][lvl];   /* 该亮度档的明暗对比曲线 */
-    if (lvl == 0U) {
-        return;
-    }
-    uint8_t k = ws2812_gamma_encode(lvl);
-    ws2812_set_pixel((uint16_t)((uint16_t)r * WS2812_PER_TURN + pos),
-                     (uint8_t)(((uint16_t)cr * k) / 255U),
-                     (uint8_t)(((uint16_t)cg * k) / 255U),
-                     (uint8_t)(((uint16_t)cb * k) / 255U));
-}
-
 /* 算一根柱在第 r 圈的亮度档: 柱体渐变 + 顶圈亚级压暗 + 底圈基础亮灯 + 峰值环 */
 static uint8_t bar_ring_level(const bar_ch_t *ch, uint8_t r)
 {
@@ -1054,7 +1105,8 @@ void app_spectrum_bar_update(uint16_t raw, ws2812_palette_t palette,
             continue;
         }
         for (uint8_t p = 0U; p < WS2812_PER_TURN; p++) {
-            bar_paint_pixel(r, p, lvl, di, cr, cg, cb);
+            paint_pixel((uint16_t)((uint16_t)r * WS2812_PER_TURN + p),
+                        lvl, di, cr, cg, cb);
         }
     }
 }
@@ -1100,7 +1152,8 @@ void app_spectrum_columns_update(const uint16_t *bands, uint16_t band_count,
             if (lvl == 0U) {
                 continue;
             }
-            bar_paint_pixel(r, b, lvl, di, cr, cg, cb);
+            paint_pixel((uint16_t)((uint16_t)r * WS2812_PER_TURN + b),
+                        lvl, di, cr, cg, cb);
         }
     }
 }
@@ -1259,16 +1312,8 @@ void app_spectrum_grav_update(const uint16_t *bands, uint16_t band_count,
             if (lvl == 0U) {
                 continue;
             }
-            lvl = s_tone_tab[di][lvl];
-            if (lvl == 0U) {
-                continue;
-            }
-            uint8_t k = ws2812_gamma_encode(lvl);
-            uint8_t out_r = (uint8_t)(((uint16_t)cr * k) / 255U);
-            uint8_t out_g = (uint8_t)(((uint16_t)cg * k) / 255U);
-            uint8_t out_b = (uint8_t)(((uint16_t)cb * k) / 255U);
-            uint16_t idx = (uint16_t)((uint16_t)r * WS2812_PER_TURN + b);
-            ws2812_set_pixel(idx, out_r, out_g, out_b);
+            paint_pixel((uint16_t)((uint16_t)r * WS2812_PER_TURN + b),
+                        lvl, di, cr, cg, cb);
         }
     }
 }

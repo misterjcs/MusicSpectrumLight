@@ -185,26 +185,3 @@ void fft_q15_to_bands(const uint16_t *mag, uint16_t mag_len,
         bands[b] = u16_sat((avg * s_band_pink[b]) / 100U);
     }
 }
-
-uint16_t fft_q15_range_avg(const uint16_t *mag, uint16_t mag_len,
-                           uint16_t lo, uint16_t hi, uint8_t pink_pct)
-{
-    if ((mag == NULL) || (mag_len < FFT_HALF)) {
-        return 0U;
-    }
-    if (lo >= FFT_HALF) {
-        lo = (uint16_t)(FFT_HALF - 1U);
-    }
-    if (hi > FFT_HALF) {
-        hi = FFT_HALF;
-    }
-    if (hi <= lo) {
-        return 0U;
-    }
-    uint32_t sum = 0U;
-    for (uint16_t k = lo; k < hi; k++) {
-        sum += mag[k];
-    }
-    uint32_t avg = sum / (uint32_t)(hi - lo);
-    return u16_sat((avg * (uint32_t)pink_pct) / 100U);
-}

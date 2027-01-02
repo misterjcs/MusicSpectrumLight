@@ -51,6 +51,7 @@ static uint32_t    s_last_audio_ms = 0U;
 static uint32_t    s_last_fft_ms = 0U;
 static uint32_t    s_last_render_ms = 0U;
 static uint32_t    s_last_heartbeat_ms = 0U;
+static uint32_t    s_last_stall_ms = 0U;   /* 断流补零限流时刻(独立于 s_last_refresh_ms) */
 static bool        s_render_dirty = true;
 
 /* 事件板载灯应答: 单击1闪 / 双击2闪 / 长按3闪 / 超长按4闪
@@ -192,7 +193,8 @@ static void app_switch_func(app_func_t func)
 
 /* 电容触摸手势映射:
  *   单击   -> 色彩模式循环
- *   双击   -> 模式五态循环 常亮 -> 流动 -> 频谱1(瀑布) -> 频谱2(单柱) -> 频谱3(重力球) -> 常亮
+ *   双击   -> 模式六态循环 常亮 -> 流动 -> 响度(单柱 RMS) -> 频谱1(瀑布)
+ *             -> 频谱2(6 根分频段柱) -> 频谱3(重力球) -> 常亮
  *   长按   -> 亮度 5 档循环(松开生效)
  *   超长按 -> 灯带总开关(熄灯/点亮) */
 static void handle_key_event(key_event_t ev)
@@ -277,9 +279,10 @@ static void render_frame(uint32_t now)
         switch (s_func) {
         case APP_FUNC_SPECTRUM:
             if (s_render_dirty) {
-                app_spectrum_update(s_bands, CFG_FFT_BANDS, s_palette, now, s_brightness);
+                /* 频谱1 只有瀑布步进/配色或亮度档变化时才真正重绘, 由返回值决定是否刷新 */
+                updated = app_spectrum_update(s_bands, CFG_FFT_BANDS,
+                                              s_palette, now, s_brightness);
                 s_render_dirty = false;
-                updated = true;
             }
             break;
         case APP_FUNC_SPECTRUM2:
@@ -417,6 +420,7 @@ void app_init(void)
     s_last_audio_ms = s_st_tick;
     s_last_fft_ms = 0U;
     s_last_render_ms = 0U;
+    s_last_stall_ms = s_st_tick;
     s_fault_code = 0U;
     s_retry_cnt = 0U;
 
@@ -494,8 +498,12 @@ void app_poll(void)
         process_audio(now);
         if (is_audio_mode(s_func) && ((now - s_last_audio_ms) > 200U)) {
             /* 音频流中断: 按刷新周期(200Hz)喂入全 0 频段并置 dirty,
-             * 由 render_frame 统一渲染+刷新, 让柱高/峰值/球自然回落 */
-            if ((now - s_last_refresh_ms) >= WS2812_REFRESH_MS) {
+             * 由 render_frame 统一渲染+刷新, 让柱高/峰值/球自然回落。
+             * 节流必须用独立时刻: s_last_refresh_ms 在频谱1 节流后 55ms 才更新一次,
+             * 若借它限流, 间隔内每个主循环迭代都会置 dirty -> 内容帧率暴涨,
+             * dt 恒为 1ms 的包络/余晖会跑成实时速度的数倍 */
+            if ((now - s_last_stall_ms) >= WS2812_REFRESH_MS) {
+                s_last_stall_ms = now;
                 memset(s_bands, 0, sizeof(s_bands));
                 s_render_dirty = true;
             }
@@ -511,8 +519,10 @@ void app_poll(void)
         break;
 
     case ST_FAULT:
-        ws2812_clear();
-        if (!ws2812_is_busy() && (now - s_last_refresh_ms) >= 500U) {
+        /* 清屏 + 每 500ms 重发一次低亮度黑帧(原先 ws2812_clear() 每轮主循环都 memset
+         * 一遍像素缓存, 主循环约 1e5 次/s, 属无意义开销) */
+        if (!ws2812_is_busy() && ((now - s_last_refresh_ms) >= 500U)) {
+            ws2812_clear();
             ws2812_refresh(20U);
             s_last_refresh_ms = now;
         }
