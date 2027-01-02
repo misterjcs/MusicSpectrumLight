@@ -1,9 +1,9 @@
 # GitHub Release 记录 · v4.24.1
 
-> 状态：**待发布**（材料已备齐，尚未 push / 建 tag / 上传附件）。
+> 状态：**已发布**（2027-01-02）。
 > - 仓库：<https://github.com/misterjcs/MusicSpectrumLight>
 > - Release：<https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.24.1>
-> - tag：`v4.24.1`（指向包含本目录归档的提交）；附件 5 个：bin / elf / source zip / SHA256SUMS / RELEASE_NOTES。
+> - tag：`v4.24.1`（指向包含本目录归档的提交 `3260526`）；附件 5 个：bin / elf / source zip / SHA256SUMS / RELEASE_NOTES。
 > 本文件为发布记录与文案底稿，发布时把下方「Release 正文」整段粘贴到 GitHub Release；发布后把状态改为「已发布」并补上日期。
 
 ## 发布参数
@@ -105,5 +105,5 @@
 - [x] README（版本号、指标、目录树、发布归档、历史归档、GitHub Release 链接）与 CHANGELOG（顶部、版本索引、v4.24.1 小节）已同步
 - [x] 源码包与工作区 46 个文件逐字节一致（SHA-256 对比），zip 完整性校验通过
 - [x] 本地 git 提交（v4.24.1，`7f2effa`）
-- [ ] push main + 推送 tag `v4.24.1` + 创建 GitHub Release 并上传 5 个附件
-- [ ] 发布后回填：本文件状态改「已发布」、README/CHANGELOG 顶部链接改到 v4.24.1 发布页
+- [x] push main（`712604f..3260526`）+ 推送 tag `v4.24.1` + 创建 GitHub Release 并上传 5 个附件（2027-01-02，Release id 507217343）
+- [x] 发布后回填：本文件状态改「已发布」、RELEASE_NOTES 状态更新并替换附件、README/CHANGELOG 顶部链接改到 v4.24.1 发布页

@@ -1,7 +1,7 @@
 # 音乐频谱灯 v4.24.1 发布说明
 
 - 仓库：<https://github.com/misterjcs/MusicSpectrumLight>
-- 发布页：<https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.24.1>（待上传）
+- 发布页：<https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.24.1>（已发布 2027-01-02）
 - 发布日期：2027-01-02
 - 目标硬件：STM32F103C8T6（LQFP48, 64KB Flash / 20KB SRAM, 72MHz）
 - 硬件标识：`C8-I2S2-TOUCH-SPI`

@@ -1,6 +1,6 @@
 # 更新日志（CHANGELOG）
 
-本文件收录 v4.1.0 ~ v4.24.1 的开发与调参记录，自原 README 迁出并按原顺序保留（为开发过程的原始记录，部分参数为当时版本的值，最终取值以现行代码为准）。发布归档见 [`releases/v4.24.1/`](releases/v4.24.1/)，上一在线发布页 <https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>。
+本文件收录 v4.1.0 ~ v4.24.1 的开发与调参记录，自原 README 迁出并按原顺序保留（为开发过程的原始记录，部分参数为当时版本的值，最终取值以现行代码为准）。发布归档见 [`releases/v4.24.1/`](releases/v4.24.1/)，在线发布页 <https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.24.1>。
 
 ## 版本索引
 

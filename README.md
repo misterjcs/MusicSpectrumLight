@@ -371,11 +371,11 @@ MusicSpectrumLight/
 ## 7. 版本与发布
 
 - **当前版本**：`v4.24.1`（六态模式：常亮 / 流动 / **响度** / 频谱1 / **频谱2 六柱** / 频谱3；96 颗 / 16 圈）。
-- **发布归档**：[`releases/v4.24.1/`](releases/v4.24.1/)（当前版本快照，待上传 GitHub）
+- **发布归档**：[`releases/v4.24.1/`](releases/v4.24.1/)（当前版本快照，已发布）
   - [`music-spectrum-light_v4.24.1_c8t6.bin`](releases/v4.24.1/music-spectrum-light_v4.24.1_c8t6.bin)、[`.elf`](releases/v4.24.1/music-spectrum-light_v4.24.1_c8t6.elf)、[`source_v4.24.1.zip`](releases/v4.24.1/source_v4.24.1.zip)、[`SHA256SUMS.txt`](releases/v4.24.1/SHA256SUMS.txt)、[`RELEASE_NOTES.md`](releases/v4.24.1/RELEASE_NOTES.md)
 - **历史归档**：[`releases/v4.24.0/`](releases/v4.24.0/)（响度模式 + 频谱2 六柱首发）、[`releases/v4.23.16/`](releases/v4.23.16/)（五态模式，频谱2 单柱定版）、[`releases/v4.22.0/`](releases/v4.22.0/)（84 颗 / 14 圈终版）
 - **源码仓库**：<https://github.com/misterjcs/MusicSpectrumLight>
-- **GitHub Release**：v4.24.1 待上传；上一发布页 <https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>。
+- **GitHub Release**：<https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.24.1>（已发布 2027-01-02）；上一发布页 <https://github.com/misterjcs/MusicSpectrumLight/releases/tag/v4.22.0>。
 - **完整版本记录**：见 [CHANGELOG.md](CHANGELOG.md)。
 - **设计参考**：频谱频段聚合 / 粉噪补偿 / 噪声门 / 快起慢落 / 2D GEQ 渲染思路参考了开源项目 [WLED](https://github.com/wled/WLED) 的 audioreactive 与 2DGEQ 实现，本工程为独立 C 语言实现（无浮点、全部定点）。
 
